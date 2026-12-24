@@ -8,21 +8,22 @@ from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
 from .config import settings
 from .database import get_db, init_db
-from .models import AgentActivity, Attempt, ConceptMastery, Learner
-from .schemas import (CodeFeedback, DiagnosticSubmit, ExerciseCheck, LearnerCreate,
-                      MasteryUpdate, PuriyalaRequest, TutorChat)
+from .models import AgentActivity, Attempt, ConceptMastery, Conversation, Learner, Message, User
+from .schemas import (AuthLogin, AuthRegister, CodeFeedback, DiagnosticSubmit, ExerciseCheck,
+                      LearnerCreate, MasteryUpdate, PuriyalaRequest, TutorChat)
 from .services import agents as agent_svc
 from .services.bkt import P_PRIOR, bkt_update, difficulty_for, revision_due
 from .services.curriculum import (ANALOGIES, DIAGNOSTIC, INTERVIEW_QUESTIONS, LESSONS,
                                   PROJECTS, ROADMAP, puriyala_explanation)
 from .services.interpreter import line_feedback, run_code
+from .services.auth import create_token, decode_token, hash_password, verify_password
 from .services.llm_teacher import provider_status, tutor_answer
 
 STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
@@ -34,8 +35,28 @@ async def lifespan(_app):
     yield
 
 
+if settings.sentry_dsn:  # optional; DSN illana no-op
+    try:
+        import sentry_sdk
+        sentry_sdk.init(dsn=settings.sentry_dsn, traces_sample_rate=0.1)
+    except ImportError:
+        pass
+
 app = FastAPI(title=settings.app_name, version=settings.version, lifespan=lifespan,
               description="Adaptive multilingual AI coding tutor — standalone PWA + API")
+# CORS: same-origin PWA mattum — CORSMiddleware add pannala, adhu dhaan locked default.
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "same-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=()"
+    if request.url.scheme == "https":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return response
 
 
 def _learner_or_404(db: Session, public_id: str) -> Learner:
@@ -106,12 +127,14 @@ def system_status():
             "AI Teacher: Gemini/OpenAI-compatible via env key, honest offline fallback",
             "Installable PWA (manifest + service worker), per-learner isolation",
             "Voice read-aloud (browser TTS, honest fallback)",
+            "Release 1: email+password accounts (JWT), learner claim, chat history",
+            "LLM provider abstraction (Gemini/OpenAI-compatible/offline fallback)",
         ],
         "outline_lessons": outline,
         "roadmap_not_yet": [
             "Outline lessons ku full exercises", "Docker sandbox full Python",
             "RAG notes, screenshot doctor, Neo4j knowledge graph (space version la irukku)",
-            "Login/accounts (ippo anonymous learner id)", "Payments",
+            "Payments", "Docker sandbox / Build Mode / Professional Mode (blueprint roadmap)",
         ],
         "llm": provider_status(),
     }
@@ -373,4 +396,145 @@ def tutor_chat(payload: TutorChat, db: Session = Depends(get_db)):
         _touch_streak(db, learner)
         agent_svc.log_activity(db, learner.id, "Teacher Agent", "chat",
                                f"engine={result['engine']}")
+        conv = None
+        if payload.conversation_id:
+            conv = db.query(Conversation).filter_by(
+                public_id=payload.conversation_id, learner_id=learner.id).first()
+        if not conv:
+            conv = Conversation(learner_id=learner.id, user_id=learner.user_id,
+                                title=payload.message[:80])
+            db.add(conv)
+            db.flush()
+        conv.updated_at = datetime.now(timezone.utc)
+        if learner.user_id:
+            conv.user_id = learner.user_id
+        db.add(Message(conversation_id=conv.id, role="user", text=payload.message))
+        db.add(Message(conversation_id=conv.id, role="assistant",
+                       text=result["answer"], engine=result["engine"]))
+        db.commit()
+        result["conversation_id"] = conv.public_id
     return result
+
+
+# ---------------- Release 1: Auth + chat history ----------------
+import time as _time
+_auth_attempts: dict[str, list[float]] = {}
+
+
+def _rate_limit_auth(request: Request, email: str):
+    key = f"{request.client.host if request.client else '?'}:{email.lower()}"
+    now = _time.time()
+    hits = [t for t in _auth_attempts.get(key, []) if now - t < 600]
+    if len(hits) >= 10:
+        raise HTTPException(429, "Romba attempts. 10 minutes kalichu try pannunga.")
+    hits.append(now)
+    _auth_attempts[key] = hits
+
+
+def _current_user(db: Session, authorization: str | None) -> User | None:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        return None
+    data = decode_token(authorization[7:].strip())
+    if not data:
+        return None
+    return db.query(User).filter_by(id=int(data["sub"])).first()
+
+
+def _claim_learner(db: Session, user: User, learner_public_id: str | None):
+    """Anonymous progress account oda link. Vera user claim pannirundha 409."""
+    if not learner_public_id:
+        return db.query(Learner).filter_by(user_id=user.id).first()
+    learner = db.query(Learner).filter_by(public_id=learner_public_id).first()
+    if not learner:
+        raise HTTPException(404, "Learner illa.")
+    if learner.user_id and learner.user_id != user.id:
+        raise HTTPException(409, "Indha progress vera account oda link aayirukku.")
+    learner.user_id = user.id
+    db.commit()
+    return learner
+
+
+def _auth_response(db: Session, user: User, learner) -> dict:
+    return {"token": create_token(user.id, user.email),
+            "user": {"id": user.id, "email": user.email, "display_name": user.display_name},
+            "learner": _learner_public(learner) if learner else None}
+
+
+@app.post("/api/auth/register", status_code=201)
+def auth_register(payload: AuthRegister, request: Request, db: Session = Depends(get_db)):
+    _rate_limit_auth(request, payload.email)
+    email = payload.email.strip().lower()
+    if db.query(User).filter_by(email=email).first():
+        raise HTTPException(409, "Indha email already register aayirukku. Login pannunga.")
+    user = User(email=email, password_hash=hash_password(payload.password),
+                display_name=payload.display_name.strip())
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    learner = _claim_learner(db, user, payload.learner_id)
+    return _auth_response(db, user, learner)
+
+
+@app.post("/api/auth/login")
+def auth_login(payload: AuthLogin, request: Request, db: Session = Depends(get_db)):
+    _rate_limit_auth(request, payload.email)
+    user = db.query(User).filter_by(email=payload.email.strip().lower()).first()
+    if not user or not verify_password(payload.password, user.password_hash):
+        raise HTTPException(401, "Email illa password thappu.")
+    user.last_login_at = datetime.now(timezone.utc)
+    db.commit()
+    learner = _claim_learner(db, user, payload.learner_id)
+    return _auth_response(db, user, learner)
+
+
+@app.get("/api/me")
+def me(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+    user = _current_user(db, authorization)
+    if not user:
+        raise HTTPException(401, "Login pannunga.")
+    learner = db.query(Learner).filter_by(user_id=user.id).first()
+    return {"user": {"id": user.id, "email": user.email, "display_name": user.display_name},
+            "learner": _learner_public(learner) if learner else None}
+
+
+@app.post("/api/auth/logout")
+def auth_logout():
+    # JWT stateless: client token delete pannum. Server la session illa.
+    return {"ok": True, "note_tanglish": "Logout aayiduchu. Token phone la irundhu delete aagum."}
+
+
+@app.get("/api/conversations")
+def list_conversations(learner_id: str | None = None,
+                       authorization: str | None = Header(default=None),
+                       db: Session = Depends(get_db)):
+    user = _current_user(db, authorization)
+    learner = db.query(Learner).filter_by(public_id=learner_id).first() if learner_id else None
+    if not user and not learner:
+        raise HTTPException(401, "Login illa learner id venum.")
+    query = db.query(Conversation)
+    if user:
+        query = query.filter((Conversation.user_id == user.id) |
+                             (Conversation.learner_id == (learner.id if learner else -1)))
+    else:
+        query = query.filter_by(learner_id=learner.id)
+    rows = query.order_by(Conversation.updated_at.desc()).limit(50).all()
+    return {"conversations": [{"id": r.public_id, "title": r.title,
+                               "updated_at": r.updated_at.isoformat() if r.updated_at else None}
+                              for r in rows]}
+
+
+@app.get("/api/conversations/{conversation_id}")
+def get_conversation(conversation_id: str, learner_id: str | None = None,
+                     authorization: str | None = Header(default=None),
+                     db: Session = Depends(get_db)):
+    user = _current_user(db, authorization)
+    learner = db.query(Learner).filter_by(public_id=learner_id).first() if learner_id else None
+    conv = db.query(Conversation).filter_by(public_id=conversation_id).first()
+    if not conv:
+        raise HTTPException(404, "Conversation illa.")
+    owns = (user and conv.user_id == user.id) or (learner and conv.learner_id == learner.id)
+    if not owns:
+        raise HTTPException(403, "Indha chat unga account ku illa.")
+    msgs = db.query(Message).filter_by(conversation_id=conv.id).order_by(Message.id).all()
+    return {"id": conv.public_id, "title": conv.title,
+            "messages": [{"role": m.role, "text": m.text, "engine": m.engine} for m in msgs]}
