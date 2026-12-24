@@ -31,14 +31,14 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 function show(view) {
-  for (const v of ["onboarding", "diagnostic", "home", "learn", "teacher", "more"])
+  for (const v of ["onboarding", "diagnostic", "home", "learn", "teacher", "build", "more"])
     $("view-" + v).hidden = v !== view;
   document.querySelectorAll("#tabbar button").forEach((b) =>
     b.classList.toggle("active", b.dataset.view === view));
   window.scrollTo(0, 0);
 }
 document.querySelectorAll("#tabbar button").forEach((b) =>
-  b.addEventListener("click", () => { show(b.dataset.view); if (b.dataset.view === "home") loadDashboard(); }));
+  b.addEventListener("click", () => { show(b.dataset.view); if (b.dataset.view === "home") loadDashboard(); if (b.dataset.view === "build") loadBuildProjects(); }));
 
 function speak(text) {
   if (!("speechSynthesis" in window)) {
@@ -258,6 +258,9 @@ async function sendChat() {
   if (!message) return;
   input.value = "";
   addMsg(message, "user");
+  const typing = document.createElement("div");
+  typing.className = "msg teacher typing"; typing.textContent = "Teacher yosikiraanga…";
+  $("chat-log").appendChild(typing); $("chat-send").disabled = true;
   try {
     const r = await api("/api/tutor/chat", { method: "POST", body: JSON.stringify({
       message, interest: store.profile?.interest || "shop",
@@ -267,6 +270,7 @@ async function sendChat() {
     addMsg(r.answer, "teacher", r.label_tanglish);
     chatHistory.push({ role: "user", text: message }, { role: "assistant", text: r.answer });
   } catch (e) { addMsg("Connect aagala: " + e.message, "teacher"); }
+  finally { typing.remove(); $("chat-send").disabled = false; $("chat-input").focus(); }
 }
 $("chat-send").addEventListener("click", sendChat);
 $("chat-input").addEventListener("keydown", (e) => { if (e.key === "Enter") sendChat(); });
@@ -313,6 +317,7 @@ function renderAccount() {
     : "Login panna progress vera phone layum varum.";
   $("account-form").hidden = !!acc;
   $("auth-logout").hidden = !acc;
+  $("auth-delete").hidden = !acc;
 }
 async function authAction(kind) {
   const email = $("auth-email").value.trim(), password = $("auth-password").value;
@@ -361,9 +366,14 @@ $("chat-mic").addEventListener("click", () => {
   rec.onerror = () => alert("Voice puriyala, marubadiyum try pannunga illa type pannunga.");
   rec.start();
 });
-if (window.mermaid) mermaid.initialize({ startOnLoad: false, theme: "default" });
 async function renderMermaid() {
-  if (!window.mermaid) return;
+  if (!window.mermaid) {
+    try { await new Promise((res, rej) => { const sc = document.createElement("script");
+      sc.src = "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js";
+      sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+      mermaid.initialize({ startOnLoad: false, theme: "default" });
+    } catch { return; }
+  }
   for (const el of document.querySelectorAll(".mermaid:not([data-done])")) {
     el.dataset.done = "1";
     try { const { svg } = await mermaid.render("mm" + Math.random().toString(36).slice(2), el.textContent); el.innerHTML = svg; }
@@ -420,3 +430,184 @@ $("pyodide-run").addEventListener("click", async () => {
     out.textContent = text || "(output illa)";
   } catch (e) { out.textContent = "Error: " + e.message; }
 });
+
+
+// ---------- Release 4: Build Studio ----------
+let buildProject = null, buildFile = null, monacoEditor = null;
+async function loadBuildProjects() {
+  const box = $("build-projects");
+  if (!store.learnerId) { box.innerHTML = "<p class='muted'>First onboarding pannunga.</p>"; return; }
+  box.innerHTML = "<p class='muted'>Load aagudhu…</p>";
+  try {
+    const data = await api(`/api/build/projects?learner_id=${store.learnerId}`);
+    box.innerHTML = data.projects.length ? data.projects.map((p) =>
+      `<button class="lesson-item" onclick="openBuildProject('${p.id}')">
+        <span>📁 ${esc(p.name)}<small>${p.file_count} files</small></span><span class="badge playable">Open</span>
+      </button>`).join("")
+      : "<p class='muted'>Innum project illa. AI kitta sollunga illa pudhusu create pannunga 👆</p>";
+  } catch (e) { box.innerHTML = `<p class='muted'>Load aagala: ${esc(e.message)}</p>`; }
+}
+window.openBuildProject = async function (id) {
+  const p = await api(`/api/build/projects/${id}?learner_id=${store.learnerId}`);
+  buildProject = p; buildFile = p.files[0]?.path || null;
+  $("build-editor-card").hidden = false;
+  $("build-project-name").textContent = "📁 " + p.name;
+  renderBuildFiles(); showBuildFile();
+  $("build-editor-card").scrollIntoView({ behavior: "smooth" });
+};
+function renderBuildFiles() {
+  $("build-files").innerHTML = buildProject.files.map((f) =>
+    `<button class="secondary ${f.path === buildFile ? "selected" : ""}" onclick="selectBuildFile('${esc(f.path)}')">${esc(f.path)}</button>`).join(" ");
+}
+window.selectBuildFile = function (path) { saveEditorToMemory(); buildFile = path; renderBuildFiles(); showBuildFile(); };
+function currentBuildContent() { return buildProject.files.find((f) => f.path === buildFile)?.content || ""; }
+function editorValue() { return monacoEditor ? monacoEditor.getValue() : $("build-code").value; }
+function saveEditorToMemory() {
+  const f = buildProject?.files.find((x) => x.path === buildFile);
+  if (f) f.content = editorValue();
+}
+async function showBuildFile() {
+  const content = currentBuildContent();
+  $("build-code").value = content;
+  // Monaco lazy-load; fail na textarea dhaan (honest fallback)
+  if (!monacoEditor && !window._monacoFailed) {
+    try {
+      await new Promise((res, rej) => { const sc = document.createElement("script");
+        sc.src = "https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs/loader.js";
+        sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+      require.config({ paths: { vs: "https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs" } });
+      await new Promise((res) => require(["vs/editor/editor.main"], res));
+      $("monaco-wrap").hidden = false; $("build-code").hidden = true;
+      monacoEditor = monaco.editor.create($("monaco-editor"),
+        { value: content, language: "python", theme: "vs-dark", minimap: { enabled: false },
+          fontSize: 14, automaticLayout: true, wordWrap: "on" });
+      return;
+    } catch { window._monacoFailed = true; $("build-status").textContent = "Monaco load aagala — simple editor use pannunga."; }
+  }
+  if (monacoEditor) monacoEditor.setValue(content);
+}
+$("build-save").addEventListener("click", async () => {
+  if (!buildProject || !buildFile) return;
+  saveEditorToMemory();
+  $("build-status").textContent = "Save aagudhu…";
+  try {
+    buildProject = await api(`/api/build/projects/${buildProject.id}/files`,
+      { method: "PUT", body: JSON.stringify({ learner_id: store.learnerId, path: buildFile, content: editorValue() }) });
+    $("build-status").textContent = "✅ Save aayiduchu";
+  } catch (e) { $("build-status").textContent = "Save aagala: " + e.message; }
+});
+$("build-run").addEventListener("click", async () => {
+  const out = $("build-out"); out.textContent = "Python load/run aagudhu…";
+  try {
+    if (!pyodideReady) {
+      await new Promise((res, rej) => { const sc = document.createElement("script");
+        sc.src = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js";
+        sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+      pyodideReady = await loadPyodide();
+    }
+    let text = "";
+    pyodideReady.setStdout({ batched: (t) => { text += t + "\n"; } });
+    pyodideReady.setStderr({ batched: (t) => { text += t + "\n"; } });
+    pyodideReady.setStdin({ stdin: () => prompt("Program kelvi kekudhu — answer podunga:") || "" });
+    await pyodideReady.runPythonAsync(editorValue());
+    out.textContent = text || "(output illa)";
+  } catch (e) { out.textContent = "Error: " + e.message; }
+});
+$("build-add-file").addEventListener("click", async () => {
+  const path = prompt("File peru (example: helper.py)");
+  if (!path) return;
+  try {
+    buildProject = await api(`/api/build/projects/${buildProject.id}/files`,
+      { method: "PUT", body: JSON.stringify({ learner_id: store.learnerId, path, content: "# pudhu file\n" }) });
+    buildFile = path; renderBuildFiles(); showBuildFile();
+  } catch (e) { alert(e.message); }
+});
+$("build-export").addEventListener("click", () => {
+  window.location = `/api/build/projects/${buildProject.id}/export?learner_id=${store.learnerId}`;
+});
+$("build-delete").addEventListener("click", async () => {
+  if (!confirm(`"${buildProject.name}" project permanent-aa delete pannava?`)) return;
+  await api(`/api/build/projects/${buildProject.id}?learner_id=${store.learnerId}`, { method: "DELETE" });
+  buildProject = null; $("build-editor-card").hidden = true; loadBuildProjects();
+});
+$("new-project-btn").addEventListener("click", async () => {
+  const name = $("new-project-name").value.trim();
+  if (!name) { alert("Project peru podunga"); return; }
+  const p = await api("/api/build/projects", { method: "POST",
+    body: JSON.stringify({ learner_id: store.learnerId, name }) });
+  $("new-project-name").value = ""; await loadBuildProjects(); openBuildProject(p.id);
+});
+$("ai-build-btn").addEventListener("click", async () => {
+  const promptText = $("ai-build-prompt").value.trim();
+  if (promptText.length < 3) { alert("Enna build pannanum nu sollunga"); return; }
+  $("ai-build-btn").disabled = true;
+  $("ai-build-status").textContent = "🤖 AI project build pannudhu… 20-40 seconds aagalam";
+  try {
+    const p = await api("/api/build/ai", { method: "POST", body: JSON.stringify({
+      learner_id: store.learnerId, prompt: promptText, language: store.profile?.language || "tanglish" }) });
+    $("ai-build-status").textContent = "✅ " + p.label_tanglish;
+    await loadBuildProjects(); openBuildProject(p.id);
+  } catch (e) { $("ai-build-status").textContent = "Build aagala: " + e.message; }
+  finally { $("ai-build-btn").disabled = false; }
+});
+
+// ---------- Account deletion (Play Store requirement) ----------
+$("auth-delete").addEventListener("click", async () => {
+  const password = prompt("Confirm panna unga password podunga. Account + ella data-vum permanent-aa delete aagum!");
+  if (!password) return;
+  if (!confirm("Nijamaave delete pannava? Idha thirumba edukka mudiyaadhu.")) return;
+  try {
+    const r = await api("/api/me", { method: "DELETE", body: JSON.stringify({ password }) });
+    store.token = null; store.account = null;
+    localStorage.removeItem("puriyum_learner_id"); localStorage.removeItem("puriyum_profile");
+    alert(r.note_tanglish); location.reload();
+  } catch (e) { alert(e.message); }
+});
+
+
+// ---------- Mobile OTP (Firebase Phone Auth) ----------
+let _confirmation = null, _firebaseAuth = null;
+async function initOtp() {
+  try {
+    const cfg = await api("/api/config");
+    if (!cfg.firebase.configured) {
+      $("otp-status").textContent = "📱 " + cfg.otp_note_tanglish;
+      $("auth-otp-send").disabled = true;
+      return;
+    }
+    const [{ initializeApp }, authMod] = await Promise.all([
+      import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js")]);
+    const app = initializeApp(cfg.firebase);
+    _firebaseAuth = { auth: authMod.getAuth(app), ...authMod };
+    _firebaseAuth.verifier = new authMod.RecaptchaVerifier(_firebaseAuth.auth, "recaptcha-box", { size: "invisible" });
+    $("otp-status").textContent = "Mobile number podunga, OTP SMS varum.";
+  } catch { $("otp-status").textContent = "OTP load aagala — email login use pannunga."; }
+}
+$("auth-otp-send").addEventListener("click", async () => {
+  if (!_firebaseAuth) { alert("OTP setup pending — email login use pannunga."); return; }
+  let phone = $("auth-phone").value.trim().replace(/\s+/g, "");
+  if (/^\d{10}$/.test(phone)) phone = "+91" + phone;
+  if (!/^\+\d{10,15}$/.test(phone)) { alert("Mobile number +91 oda podunga"); return; }
+  $("auth-otp-send").disabled = true;
+  try {
+    _confirmation = await _firebaseAuth.signInWithPhoneNumber(_firebaseAuth.auth, phone, _firebaseAuth.verifier);
+    $("otp-code-row").hidden = false; $("auth-otp-verify").hidden = false;
+    $("otp-status").textContent = "OTP SMS anuppiyachu 📩 Code podunga.";
+  } catch (e) { $("otp-status").textContent = "OTP anuppa mudiyala: " + e.message; }
+  finally { $("auth-otp-send").disabled = false; }
+});
+$("auth-otp-verify").addEventListener("click", async () => {
+  if (!_confirmation) return;
+  try {
+    const cred = await _confirmation.confirm($("auth-otp").value.trim());
+    const idToken = await cred.user.getIdToken();
+    const r = await api("/api/auth/phone", { method: "POST",
+      body: JSON.stringify({ id_token: idToken, learner_id: store.learnerId }) });
+    store.token = r.token; store.account = r.user;
+    if (r.learner) { store.learnerId = r.learner.id; store.profile = r.learner; }
+    renderAccount(); loadDashboard(); loadChatHistory();
+    alert("Vanakkam! Mobile OTP login aayiduchu ✅");
+  } catch (e) { alert("OTP thappu illa expire aayiduchu. Marubadiyum try pannunga."); }
+});
+initOtp();
