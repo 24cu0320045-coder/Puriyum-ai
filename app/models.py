@@ -117,3 +117,14 @@ class Message(Base):
     text = Column(Text, nullable=False)
     engine = Column(String(40), default="")
     created_at = Column(DateTime, default=_now)
+
+
+class QuestionExposure(Base):
+    """Dynamic question engine: kelvi repeat aagaama track pannum."""
+    __tablename__ = "question_exposure"
+    id = Column(Integer, primary_key=True, index=True)
+    learner_id = Column(Integer, ForeignKey("learners.id"), index=True, nullable=False)
+    question_id = Column(String(40), index=True, nullable=False)
+    concept = Column(String(80), index=True)
+    correct = Column(Boolean, nullable=True)
+    created_at = Column(DateTime, default=_now)
