@@ -92,6 +92,15 @@ class _Interpreter:
             return True
         if isinstance(node, (ast.List, ast.Tuple)):
             return [self.eval(e, env) for e in node.elts]
+        if isinstance(node, ast.Dict):
+            return {self.eval(k, env): self.eval(v, env)
+                    for k, v in zip(node.keys, node.values)}
+        if isinstance(node, ast.Attribute):
+            obj = self.eval(node.value, env)
+            if isinstance(obj, dict) and node.attr in obj:
+                return obj[node.attr]
+            raise LearnerError("attribute_error",
+                               f"'{node.attr}' andha object la illa. Peru check pannunga.", node.lineno)
         if isinstance(node, ast.Subscript):
             seq = self.eval(node.value, env)
             idx = self.eval(node.slice, env)
@@ -126,6 +135,18 @@ class _Interpreter:
                 return None
             if isinstance(obj, str) and method in ("upper", "lower", "strip", "title") and not args:
                 return getattr(obj, method)()
+            if isinstance(obj, dict) and method == "get" and args:
+                return obj.get(args[0], args[1] if len(args) > 1 else None)
+            if isinstance(obj, dict) and "__class__" in obj:
+                cls = self.functions.get("__class__:" + obj["__class__"], {})
+                if method in cls:
+                    params, body = cls[method]
+                    local = dict(env); local.update(zip(params, [obj] + args))
+                    try:
+                        self.exec_block(body, local)
+                    except _Return as ret:
+                        return ret.value
+                    return None
             raise LearnerError("unsupported", f"'{method}' ippo support illa.", node.lineno)
         if not isinstance(node.func, ast.Name):
             raise LearnerError("unsupported", "Indha call ippo support illa.", node.lineno)
@@ -156,6 +177,17 @@ class _Interpreter:
             raise LearnerError("capitalisation",
                                "Python la print small 'p' dhaan. 'Print' capital la ezhudhina puriyaadhu.",
                                node.lineno)
+        if ("__class__:" + name) in self.functions:
+            obj = {"__class__": name}
+            methods = self.functions["__class__:" + name]
+            if "__init__" in methods:
+                params, body = methods["__init__"]
+                local = dict(env); local.update(zip(params, [obj] + args))
+                try:
+                    self.exec_block(body, local)
+                except _Return:
+                    pass
+            return obj
         if name in self.functions:
             params, body = self.functions[name]
             if len(args) != len(params):
@@ -186,6 +218,11 @@ class _Interpreter:
             if isinstance(target, ast.Name):
                 env[target.id] = value
                 return
+            if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
+                obj = env.get(target.value.id)
+                if isinstance(obj, dict):
+                    obj[target.attr] = value
+                    return
             if isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name):
                 seq = env.get(target.value.id)
                 idx = self.eval(target.slice, env)
@@ -220,6 +257,24 @@ class _Interpreter:
             while self.eval(stmt.test, env):
                 self.tick(stmt)
                 self.exec_block(stmt.body, env)
+            return
+        elif isinstance(stmt, ast.Try):
+            try:
+                self.exec_block(stmt.body, env)
+            except LearnerError:
+                if stmt.handlers:
+                    self.exec_block(stmt.handlers[0].body, env)
+                else:
+                    raise
+            return
+        elif isinstance(stmt, ast.ClassDef):
+            methods = {}
+            for item in stmt.body:
+                if isinstance(item, ast.FunctionDef):
+                    methods[item.name] = ([a.arg for a in item.args.args], item.body)
+            self.functions["__class__:" + stmt.name] = methods
+            return
+        elif isinstance(stmt, ast.Pass):
             return
         elif isinstance(stmt, ast.FunctionDef):
             self.functions[stmt.name] = ([a.arg for a in stmt.args.args], stmt.body)
