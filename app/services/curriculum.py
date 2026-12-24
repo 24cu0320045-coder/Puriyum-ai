@@ -1,6 +1,6 @@
 """Zero-to-developer curriculum — 30 lessons.
 
-Honest status: Python basics 8 lessons FULLY PLAYABLE (explain + example +
+Honest status: 12 lessons FULLY PLAYABLE (explain + example +
 exercise + hints + Puriyala). Matha 22 lessons OUTLINE content (enna padikalam,
 yen mukkiyam, topics) — exercise innum illa, 'outline' nu clear-aa mark.
 """
@@ -66,8 +66,8 @@ ANALOGIES = {
 }
 
 
-def _playable(slug, concept, title, explain, example, mistakes, exercise, hints):
-    return {"slug": slug, "stage": "python-basics", "concept": concept, "title": title,
+def _playable(slug, concept, title, explain, example, mistakes, exercise, hints, stage="python-basics"):
+    return {"slug": slug, "stage": stage, "concept": concept, "title": title,
             "status": "playable", "explain_tanglish": explain, "code_example": example,
             "common_mistakes": mistakes, "exercise": exercise, "hints": hints}
 
@@ -145,21 +145,46 @@ PLAYABLE_LESSONS = [
                          "pannunga. Output 3.",
                "expected_output": "3"},
               ["items = [\"tea\", \"coffee\", \"juice\"]", "print(len(items))"]),
+    _playable("python-strings", "strings", "Strings — Text velai",
+              "String na text. .upper() periya letter, .lower() chinna letter. "
+              "f-string la value text kulla serkalam: f\"Total {total}\".",
+              "name = \"mohamed\"\nprint(name.upper())\nprint(f\"Vanakkam {name}\")",
+              ["upper() bracket marandhururadhu", "f-string la f podaama viduradhu"],
+              {"prompt": "name = \"mohamed\" vachu print(name.upper()) pannunga. Output MOHAMED.",
+               "expected_output": "MOHAMED"},
+              ["name = \"mohamed\"", "print(name.upper())"], stage="python-next"),
+    _playable("python-dictionaries", "dictionaries", "Dictionaries — Peru-value jodi",
+              "Dictionary peru-value jodi vachukum: prices = {\"tea\": 20}. "
+              "prices[\"tea\"] na 20. Shop rate list maadhiri.",
+              "prices = {\"tea\": 20, \"coffee\": 30}\nprint(prices[\"tea\"])",
+              ["Key ku quotes podaama viduradhu", "[] vs {} confuse"],
+              {"prompt": "prices = {\"tea\": 20, \"coffee\": 30} create panni print(prices[\"coffee\"]) pannunga. Output 30.",
+               "expected_output": "30"},
+              ["prices = {\"tea\": 20, \"coffee\": 30}", "print(prices[\"coffee\"])"], stage="python-next"),
+    _playable("python-errors", "errors", "Error Handling — try/except",
+              "try kulla risk code, except kulla error vandha enna pannanum. "
+              "Program crash aagaama safe-aa handle pannum.",
+              "try:\n    print(10 / 0)\nexcept:\n    print(\"Error handle panniten\")",
+              ["except la colon marandhururadhu", "try/except rendu laiyum space"],
+              {"prompt": "try la print(10 / 0), except la print(\"Safe\") ezhudhunge. Output Safe.",
+               "expected_output": "Safe"},
+              ["try:", "    print(10 / 0)", "except:", "    print(\"Safe\")"], stage="python-next"),
+    _playable("python-oop", "oop", "OOP Basics — Class & Object",
+              "Class na blueprint (veedu plan), object na adhu la irundhu senja porul. "
+              "__init__ object create aagum bodhu run aagum, self andha object.",
+              "class Shop:\n    def __init__(self, name):\n        self.name = name\n\ns = Shop(\"Sri Stores\")\nprint(s.name)",
+              ["self podaama viduradhu", "Class peru capital letter la start panna nalla practice"],
+              {"prompt": "class Shop, __init__ la self.name = name, s = Shop(\"Sri\") create panni print(s.name) pannunga. Output Sri.",
+               "expected_output": "Sri"},
+              ["class Shop:", "    def __init__(self, name):", "        self.name = name",
+               "s = Shop(\"Sri\")", "print(s.name)"], stage="python-next"),
 ]
 
 _OUTLINE = [
-    ("python-strings", "python-next", "strings", "Strings — Text velai",
-     "Text-a cut panna, join panna, upper/lower panna, f-string la value serka kathukalam."),
-    ("python-dictionaries", "python-next", "dictionaries", "Dictionaries — Peru-value jodi",
-     "Shop bill maadhiri: {\"tea\": 20, \"coffee\": 30} — peru solli value edukalam."),
     ("python-files", "python-next", "files", "Files — Save & Read",
      "Data-va file la save panni marubadiyum padikuradhu; CSV/JSON basics."),
-    ("python-errors", "python-next", "errors", "Error Handling — try/except",
-     "Program crash aagaama error-a handle panradhu; real app ku mukkiyam."),
     ("python-modules", "python-next", "modules", "Modules & pip",
      "Ready-made library use panradhu, pip install, import epdi work aagum."),
-    ("python-oop", "python-next", "oop", "OOP Basics — Class & Object",
-     "Class na blueprint, object na adhu la irundhu senja porul. Interview mukkiyam."),
     ("dsa-logic", "dsa", "logic", "Logic Building",
      "Problem-a chinna chinna step-aa pirikuradhu; pattern problems practice."),
     ("dsa-arrays", "dsa", "arrays", "Arrays & Strings Problems",
