@@ -1,0 +1,3 @@
+[{"relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {"namespace": "android_app", "package_name": "com.friendlypython.app",
+             "sha256_cert_fingerprints": ["REPLACE_WITH_SIGNING_KEY_SHA256_AFTER_BUBBLEWRAP_BUILD"]}}]
