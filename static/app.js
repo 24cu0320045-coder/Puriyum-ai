@@ -5,6 +5,10 @@ const store = {
   set learnerId(v) { localStorage.setItem("puriyum_learner_id", v); },
   get profile() { try { return JSON.parse(localStorage.getItem("puriyum_profile") || "null"); } catch { return null; } },
   set profile(v) { localStorage.setItem("puriyum_profile", JSON.stringify(v)); },
+  get token() { return localStorage.getItem("puriyum_token"); },
+  set token(v) { v ? localStorage.setItem("puriyum_token", v) : localStorage.removeItem("puriyum_token"); },
+  get account() { try { return JSON.parse(localStorage.getItem("puriyum_account") || "null"); } catch { return null; } },
+  set account(v) { v ? localStorage.setItem("puriyum_account", JSON.stringify(v)) : localStorage.removeItem("puriyum_account"); },
 };
 let chatHistory = [];
 let currentLesson = null;
@@ -13,7 +17,9 @@ let hintsShown = 0;
 let diagAnswers = {};
 
 async function api(path, options = {}) {
-  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
+  const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+  if (store.token) headers.Authorization = "Bearer " + store.token;
+  const res = await fetch(path, { ...options, headers });
   if (!res.ok) {
     let msg = "Server error. Marubadiyum try pannunga.";
     try { msg = (await res.json()).detail || msg; } catch {}
@@ -254,7 +260,8 @@ async function sendChat() {
     const r = await api("/api/tutor/chat", { method: "POST", body: JSON.stringify({
       message, interest: store.profile?.interest || "shop",
       language: store.profile?.language || "tanglish",
-      learner_id: store.learnerId, history: chatHistory.slice(-6) }) });
+      learner_id: store.learnerId, history: chatHistory.slice(-6), conversation_id: window._conversationId || null }) });
+    if (r.conversation_id) window._conversationId = r.conversation_id;
     addMsg(r.answer, "teacher", r.label_tanglish);
     chatHistory.push({ role: "user", text: message }, { role: "assistant", text: r.answer });
   } catch (e) { addMsg("Connect aagala: " + e.message, "teacher"); }
@@ -295,3 +302,49 @@ if (store.learnerId) enterApp(); else show("onboarding");
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js").catch(() => {});
 }
+
+// ---------- Account (Release 1) ----------
+function renderAccount() {
+  const acc = store.account;
+  $("account-status").textContent = acc
+    ? `Login aayirukeenga: ${acc.email} — progress account oda link aayirukku.`
+    : "Login panna progress vera phone layum varum.";
+  $("account-form").hidden = !!acc;
+  $("auth-logout").hidden = !acc;
+}
+async function authAction(kind) {
+  const email = $("auth-email").value.trim(), password = $("auth-password").value;
+  if (!email || !password) { alert("Email + password podunga"); return; }
+  try {
+    const r = await api(`/api/auth/${kind}`, { method: "POST", body: JSON.stringify({
+      email, password, display_name: store.profile?.name || "", learner_id: store.learnerId }) });
+    store.token = r.token; store.account = r.user;
+    if (r.learner) { store.learnerId = r.learner.id; store.profile = r.learner; }
+    renderAccount(); loadDashboard(); loadChatHistory();
+    alert(kind === "register" ? "Account ready! Progress link aayiduchu ✅" : "Vanakkam! Login aayiduchu ✅");
+  } catch (e) { alert(e.message); }
+}
+$("auth-login").addEventListener("click", () => authAction("login"));
+$("auth-register").addEventListener("click", () => authAction("register"));
+$("auth-logout").addEventListener("click", async () => {
+  try { await api("/api/auth/logout", { method: "POST" }); } catch {}
+  store.token = null; store.account = null; renderAccount();
+});
+async function loadChatHistory() {
+  if (!store.learnerId && !store.token) return;
+  try {
+    const data = await api(`/api/conversations?learner_id=${store.learnerId || ""}`);
+    if (!data.conversations.length) return;
+    $("chat-history-bar").innerHTML = `<button class="secondary" id="btn-history">🕘 Pazhaya chat (${data.conversations.length})</button>`;
+    $("btn-history").addEventListener("click", async () => {
+      const conv = await api(`/api/conversations/${data.conversations[0].id}?learner_id=${store.learnerId || ""}`);
+      window._conversationId = conv.id;
+      $("chat-log").innerHTML = ""; chatHistory = [];
+      for (const m of conv.messages) {
+        addMsg(m.text, m.role === "user" ? "user" : "teacher");
+        chatHistory.push({ role: m.role, text: m.text });
+      }
+    });
+  } catch { /* offline */ }
+}
+renderAccount(); loadChatHistory();
