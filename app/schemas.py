@@ -61,3 +61,30 @@ class AuthLogin(BaseModel):
     email: str = Field(min_length=5, max_length=254)
     password: str = Field(min_length=1, max_length=128)
     learner_id: str | None = Field(default=None, max_length=36)
+
+
+
+class AssessmentGenerate(BaseModel):
+    learner_id: str = Field(max_length=36)
+    concept: str = Field(max_length=80)
+
+
+class AssessmentSubmit(BaseModel):
+    learner_id: str = Field(max_length=36)
+    question_id: str = Field(max_length=40)
+    selected: int = Field(ge=0, le=10)
+    order: list[int] = Field(max_length=10)
+
+
+class UnderstandImage(BaseModel):
+    image_base64: str = Field(max_length=6_000_000)  # ~4.5MB image
+    mime_type: Literal["image/png", "image/jpeg", "image/webp"] = "image/jpeg"
+    question: str = Field(default="Indha code/error explain pannunga", max_length=500)
+    language: Literal["tanglish", "tamil", "english"] = "tanglish"
+    learner_id: str | None = Field(default=None, max_length=36)
+
+
+class UnderstandCode(BaseModel):
+    code: str = Field(min_length=1, max_length=5000)
+    language: Literal["tanglish", "tamil", "english"] = "tanglish"
+    learner_id: str | None = Field(default=None, max_length=36)
