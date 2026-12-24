@@ -94,7 +94,7 @@ def test_provider_failure_falls_back_to_offline(monkeypatch):
     monkeypatch.setattr(llm_teacher, "provider_chain", lambda: [Broken()])
     result = llm_teacher.tutor_answer("loop na enna?", "shop", "tanglish", [])
     assert result["engine"] == "offline_tutor"
-    assert "connect aagala" in result["label_tanglish"]
+    assert "not connected" in result["label_tanglish"]
 
 
 def test_security_headers_and_status():
@@ -141,4 +141,4 @@ def test_understand_code_and_image_validation():
     assert bad.status_code == 422
     ok = client.post("/api/understand/image", json={
         "image_base64": "aGVsbG8=", "mime_type": "image/jpeg"})
-    assert ok.status_code == 200 and ok.json()["engine"] == "offline_tutor"  # no key in tests
+    assert ok.status_code == 200 and ok.json()["engine"] == "vision_unavailable"  # no key -> browser OCR fallback
