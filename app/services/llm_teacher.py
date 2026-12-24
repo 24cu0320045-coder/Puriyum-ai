@@ -1,0 +1,135 @@
+"""AI Teacher — real LLM (Gemini free tier / OpenAI-compatible) + honest offline fallback.
+
+Key environment variable la mattum: GEMINI_API_KEY illa OPENAI_API_KEY.
+Key illa na, illa API fail aana, offline tutor answer pannum — response la
+engine='offline_tutor' nu clear-aa label irukkum. Fake AI answer poda maatom.
+Key frontend ku eppovum pogadhu.
+"""
+import json
+import urllib.error
+import urllib.request
+
+from ..config import settings
+from .curriculum import ANALOGIES
+
+SYSTEM_PROMPT = (
+    "You are Puriyum AI, a patient coding teacher for absolute beginners. "
+    "Teach ONE concept at a time. Start with a simple real-life analogy, then the "
+    "concept name with simple meaning, then a tiny code example explained line by line, "
+    "then one small try-it exercise, then a one-line summary. Never judge basic questions. "
+    "Correct mistakes kindly and exactly. Keep answers short enough for a phone screen. "
+    "Language: {language_instruction} Use examples related to: {interest}."
+)
+LANGUAGE_INSTRUCTIONS = {
+    "tanglish": "Reply in Tanglish (Tamil written in English letters) mixed with simple English "
+                "technical words, explaining each technical word simply.",
+    "tamil": "Reply mostly in Tamil script with simple English technical words explained.",
+    "english": "Reply in very simple English, short sentences.",
+}
+
+LOCAL_ANSWERS = {
+    "loop": "Loop na ore velaya pala time seiyuradhu. Example: for i in range(3): print(\"Vanakkam\") "
+            "— moonu time print aagum. {analogy}",
+    "print": "print() screen la kaattum. Text na quotes: print(\"Vanakkam\"), number na quotes illa: print(20). {analogy}",
+    "variable": "Variable na peru vacha box. price = 20, aprom print(price) panna 20 theriyum. {analogy}",
+    "input": "input() user kitta kelvi kekkum. name = input(\"Peru enna? \") answer-a name box la save pannum.",
+    "function": "Function na peru vacha velai set. def greet(): print(\"Vanakkam\") — greet() koopta velai nadakkum.",
+    "list": "List pala value ore variable la: items = [\"tea\", \"coffee\"]. items[0] first item, len(items) count.",
+    "if": "if condition true na ulla code, illana else code run aagum. if marks >= 40: print(\"Pass\")",
+    "dictionary": "Dictionary peru-value jodi: prices = {\"tea\": 20}. prices[\"tea\"] na 20. "
+                  "(Outline lesson — full version varum.)",
+}
+
+
+def provider_status() -> dict:
+    if settings.llm_provider == "offline":
+        active = "offline_tutor"
+    elif settings.gemini_api_key and settings.llm_provider in ("auto", "gemini"):
+        active = "gemini"
+    elif settings.openai_api_key and settings.llm_provider in ("auto", "openai"):
+        active = "openai_compatible"
+    else:
+        active = "offline_tutor"
+    return {"active_engine": active,
+            "gemini_key_present": bool(settings.gemini_api_key),
+            "openai_key_present": bool(settings.openai_api_key),
+            "note": "Key irundha real AI Teacher; illana offline tutor (label oda)."}
+
+
+def _offline_answer(message: str, interest: str) -> dict:
+    text = message.lower()
+    for keyword, template in LOCAL_ANSWERS.items():
+        if keyword in text:
+            analogy = ANALOGIES.get(keyword, {}).get(interest, "")
+            return {"answer": template.format(analogy=analogy).strip(),
+                    "engine": "offline_tutor", "matched_concept": keyword,
+                    "label_tanglish": "Offline tutor answer (AI key connect pannala)."}
+    return {"answer": "Indha kelvi enakku offline la theriyaadhu — poi solla maaten. "
+                      "print, variable, input, if, loop, function, list pathi kelunga, "
+                      "illa lesson la Puriyala button use pannunga. "
+                      "Full AI Teacher venum na GEMINI_API_KEY set pannanum (deploy guide paarunga).",
+            "engine": "offline_tutor", "matched_concept": None,
+            "label_tanglish": "Offline tutor answer (AI key connect pannala)."}
+
+
+def _post_json(url: str, payload: dict, headers: dict) -> dict:
+    request = urllib.request.Request(
+        url, data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", **headers}, method="POST")
+    with urllib.request.urlopen(request, timeout=settings.llm_timeout_seconds) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _gemini_answer(message: str, system: str, history: list[dict]) -> str:
+    contents = []
+    for turn in history[-6:]:
+        role = "model" if turn.get("role") == "assistant" else "user"
+        contents.append({"role": role, "parts": [{"text": str(turn.get("text", ""))[:2000]}]})
+    contents.append({"role": "user", "parts": [{"text": message}]})
+    url = (f"https://generativelanguage.googleapis.com/v1beta/models/"
+           f"{settings.gemini_model}:generateContent")
+    data = _post_json(url, {"systemInstruction": {"parts": [{"text": system}]},
+                            "contents": contents,
+                            "generationConfig": {"temperature": 0.6, "maxOutputTokens": 800}},
+                      {"x-goog-api-key": settings.gemini_api_key})
+    return data["candidates"][0]["content"]["parts"][0]["text"]
+
+
+def _openai_answer(message: str, system: str, history: list[dict]) -> str:
+    messages = [{"role": "system", "content": system}]
+    for turn in history[-6:]:
+        role = "assistant" if turn.get("role") == "assistant" else "user"
+        messages.append({"role": role, "content": str(turn.get("text", ""))[:2000]})
+    messages.append({"role": "user", "content": message})
+    url = settings.openai_base_url.rstrip("/") + "/chat/completions"
+    data = _post_json(url, {"model": settings.openai_model, "messages": messages,
+                            "temperature": 0.6, "max_tokens": 800},
+                      {"Authorization": f"Bearer {settings.openai_api_key}"})
+    return data["choices"][0]["message"]["content"]
+
+
+def tutor_answer(message: str, interest: str = "shop", language: str = "tanglish",
+                 history: list[dict] | None = None, learner_context: str = "") -> dict:
+    history = history or []
+    status = provider_status()
+    system = SYSTEM_PROMPT.format(
+        language_instruction=LANGUAGE_INSTRUCTIONS.get(language, LANGUAGE_INSTRUCTIONS["tanglish"]),
+        interest=interest)
+    if learner_context:
+        system += f" Learner context: {learner_context}"
+    try:
+        if status["active_engine"] == "gemini":
+            return {"answer": _gemini_answer(message, system, history),
+                    "engine": "gemini", "matched_concept": None,
+                    "label_tanglish": "AI Teacher (Gemini) answer."}
+        if status["active_engine"] == "openai_compatible":
+            return {"answer": _openai_answer(message, system, history),
+                    "engine": "openai_compatible", "matched_concept": None,
+                    "label_tanglish": "AI Teacher answer."}
+    except (urllib.error.URLError, KeyError, IndexError, ValueError, TimeoutError):
+        # API fail — honest fallback, poi solla maatom.
+        result = _offline_answer(message, interest)
+        result["label_tanglish"] = ("AI Teacher ippo connect aagala, offline tutor answer "
+                                    "kuduthirukken. Konjam neram kalichu try pannunga.")
+        return result
+    return _offline_answer(message, interest)
