@@ -133,3 +133,13 @@ Users perusa vandha dhaan paid plan thevai. Start la ₹0.
 2. GitHub repo README la live link + screenshot add pannunga (portfolio).
 3. Database expiry reminder veinga (Step 3 note paarunga).
 4. Outline lessons onnu onna playable aakkalam — Muse kitta kelunga.
+
+## Release 1 update (2026-12-25)
+New env vars (Render → puriyum-ai → Environment): `JWT_SECRET` (long random string, recommended), `SENTRY_DSN` (optional). DB migration is additive only (new tables users/conversations/messages + learners.user_id) — existing progress preserved automatically on deploy.
+
+## ⚠️ Database migration before ~20 Jan 2027 (Mohamed action, BLOCKED on account)
+Render free Postgres expires ~30 days from 24 Dec 2026. Steps:
+1. neon.tech → sign up (GitHub) → Create project `puriyum-ai` → copy connection string.
+2. Render dashboard → puriyum-ai → Environment → set `DATABASE_URL` to Neon string (keep old value noted for rollback) → Save (auto-redeploy).
+3. Verify https://puriyum-ai.onrender.com/api/health and login. Note: old data does not auto-copy — do this before real students accumulate, or ask Muse for pg_dump/restore help.
+Alembic note: current migrations are additive create_all + column checks in app/database.py; adopt Alembic when schema changes become non-additive.
