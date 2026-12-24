@@ -7,6 +7,8 @@ Onboarding+diagnostic; 30-lesson roadmap (8 playable, 22 outline labelled); Puri
 Build Studio: Monaco editor (textarea fallback), projects/files CRUD + ownership isolation, AI build (Gemini JSON / labelled offline template), ZIP export, Pyodide run with stdin; IRT theta in assessments; privacy /privacy + terms /terms; account+data deletion; gzip + cache headers; lazy Monaco/Pyodide/Mermaid; chat typing state; SW cache friendly-python-v4.
 QA bug fixed: offline tutor dictionary template braces crashed .format() -> live tutor chat 500. Gemini model fallback chain (configured -> 2.5-flash -> 2.0-flash -> flash-latest) + last_provider_error in status.
 Play Store free package: listing, data safety, icon/feature graphic/screenshot mocks, TWA manifest, assetlinks template (playstore/, docs/PLAY_STORE_CHECKLIST.md).
+## VERIFIED (urgent fixes, 2026-12-25)
+Photo explain (Gemini Vision + Tesseract.js OCR fallback + AST explain); editor contrast both themes; offline project template library (8 real projects); English UI; teacher greetings/40 topics offline; Gemini 60s timeout + retry + exact error logging.
 ## IMPLEMENTED (not live-verified)
 OpenAI-compatible provider (no key); Sentry hook (no DSN yet).
 ## BLOCKED
