@@ -35,6 +35,11 @@ class Settings:
     jwt_secret: str = os.getenv("JWT_SECRET", "")
     jwt_expiry_hours: int = int(os.getenv("JWT_EXPIRY_HOURS", "720"))
     sentry_dsn: str = os.getenv("SENTRY_DSN", "")
+    # Firebase Phone Auth (free quota) — Mohamed console la create panni env podanum.
+    firebase_api_key: str = os.getenv("FIREBASE_API_KEY", "")
+    firebase_auth_domain: str = os.getenv("FIREBASE_AUTH_DOMAIN", "")
+    firebase_project_id: str = os.getenv("FIREBASE_PROJECT_ID", "")
+    firebase_app_id: str = os.getenv("FIREBASE_APP_ID", "")
 
 
 settings = Settings()
