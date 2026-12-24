@@ -93,6 +93,7 @@ class User(Base):
     email = Column(String(254), unique=True, index=True, nullable=False)
     password_hash = Column(String(300), nullable=False)  # pbkdf2_sha256$iter$salt$hash
     display_name = Column(String(120), default="")
+    phone = Column(String(20), unique=True, index=True, nullable=True)  # Firebase OTP
     created_at = Column(DateTime, default=_now)
     last_login_at = Column(DateTime, nullable=True)
 
@@ -128,3 +129,25 @@ class QuestionExposure(Base):
     concept = Column(String(80), index=True)
     correct = Column(Boolean, nullable=True)
     created_at = Column(DateTime, default=_now)
+
+
+class BuildProject(Base):
+    """Release 4 Build Studio project. Owner = learner (account claim apramum)."""
+    __tablename__ = "build_projects"
+    id = Column(Integer, primary_key=True, index=True)
+    public_id = Column(String(36), unique=True, index=True, nullable=False,
+                       default=lambda: str(uuid.uuid4()))
+    learner_id = Column(Integer, ForeignKey("learners.id"), index=True, nullable=False)
+    name = Column(String(160), nullable=False)
+    description = Column(Text, default="")
+    created_at = Column(DateTime, default=_now)
+    updated_at = Column(DateTime, default=_now)
+
+
+class BuildFile(Base):
+    __tablename__ = "build_files"
+    id = Column(Integer, primary_key=True, index=True)
+    project_id = Column(Integer, ForeignKey("build_projects.id"), index=True, nullable=False)
+    path = Column(String(200), nullable=False)
+    content = Column(Text, default="")
+    updated_at = Column(DateTime, default=_now)
