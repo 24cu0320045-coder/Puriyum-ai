@@ -35,7 +35,7 @@ def test_health_and_honest_status():
     assert client.get("/api/health").json()["status"] == "ok"
     status = client.get("/api/system/status").json()
     assert status["llm"]["active_engine"] == "offline_tutor"  # key illa
-    assert len(status["outline_lessons"]) == 18
+    assert len(status["outline_lessons"]) == 12
     assert status["roadmap_not_yet"]
 
 
@@ -55,7 +55,7 @@ def test_pwa_manifest_and_service_worker_served():
 def test_curriculum_30_lessons_8_playable():
     lessons = client.get("/api/lessons").json()["lessons"]
     assert len(lessons) == 30
-    assert sum(1 for l in lessons if l["status"] == "playable") == 12
+    assert sum(1 for l in lessons if l["status"] == "playable") == 18
     outline = client.get("/api/lessons/web-html").json()
     assert outline["status"] == "outline" and outline["exercise"] is None
     # Expected output leak aaga koodadhu
