@@ -9,3 +9,5 @@
 - 2026-12-25 Release 4 Build Studio: Monaco (lazy, textarea fallback), projects/files CRUD+isolation, AI build Gemini/offline-template labelled, ZIP export, Pyodide run+stdin, IRT theta. Tests 29/29.
 - 2026-12-25 Play Store free readiness: /privacy /terms, account+data deletion, listing/data-safety/assets/TWA config/assetlinks template, gzip+cache headers, a11y basics. Remaining paid/human: Play Console $25, identity, signing build, 12 testers x 14 days closed testing, real screenshots.
 - 2026-12-25 Mobile OTP (Firebase Phone Auth): code complete + mocked tests; BLOCKED on Firebase env config; founder deprioritised SMS — honest pending UI, email login unaffected.
+- 2026-12-25 R5-R8: orchestrator, lesson projects, simulator, portfolio, 18 playable, trace, notes search. Gemini timeout 15s + 2-model chain (live timeouts observed).
+
