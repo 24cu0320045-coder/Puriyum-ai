@@ -23,7 +23,7 @@ class Settings:
         os.getenv("DATABASE_URL", "sqlite:///./puriyum.db"))
     # AI Teacher keys (optional). Key illa na offline tutor, clear-aa label pannum.
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
-    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     # OpenAI-compatible fallback (OpenAI / Groq / OpenRouter ellame idhe shape).
     openai_api_key: str = os.getenv("OPENAI_API_KEY", "")
     openai_base_url: str = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
