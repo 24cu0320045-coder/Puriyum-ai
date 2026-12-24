@@ -1,4 +1,4 @@
-"""Puriyum AI standalone settings — ellaame environment variable la irundhu.
+"""Friendly Python standalone settings — ellaame environment variable la irundhu.
 
 API key code la ezhudha koodadhu. Local la .env, Render la Environment
 settings la podanum. .env git la anuppa koodadhu (.gitignore la irukku).
@@ -16,7 +16,7 @@ def _normalize_db_url(url: str) -> str:
 
 
 class Settings:
-    app_name: str = "Puriyum AI"
+    app_name: str = "Friendly Python"
     version: str = "1.0.0-standalone"
     # SQLite local fallback; production la PostgreSQL DATABASE_URL kudunga.
     database_url: str = _normalize_db_url(
