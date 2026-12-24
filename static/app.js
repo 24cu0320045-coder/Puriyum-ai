@@ -611,3 +611,50 @@ $("auth-otp-verify").addEventListener("click", async () => {
   } catch (e) { alert("OTP thappu illa expire aayiduchu. Marubadiyum try pannunga."); }
 });
 initOtp();
+
+
+// ---------- Release 5-8 UI: simulator, portfolio, trace, notes ----------
+async function loadSimulations() {
+  try {
+    const data = await api("/api/simulations");
+    $("sim-list").innerHTML = data.simulations.map((s) =>
+      `<button class="lesson-item" onclick="openSim('${s.id}')"><span>${esc(s.title)}
+       <small>${esc(s.role)} · ${esc(s.type)}</small></span><span class="badge playable">Start</span></button>`).join("");
+    window._sims = data.simulations;
+  } catch { /* offline */ }
+}
+window.openSim = function (id) {
+  const s = window._sims.find((x) => x.id === id);
+  $("sim-box").innerHTML = `<p>${esc(s.brief_tanglish)}</p>
+    <textarea id="sim-code" rows="6" spellcheck="false">${esc(s.starter_code)}</textarea>
+    <button class="primary" id="sim-submit">Submit pannunga</button><div id="sim-result"></div>`;
+  $("sim-submit").addEventListener("click", async () => {
+    const r = await api(`/api/simulations/${id}/submit`, { method: "POST",
+      body: JSON.stringify({ learner_id: store.learnerId, code: $("sim-code").value }) });
+    $("sim-result").innerHTML = `<div class="feedback ${r.passed ? "good" : "bad"}">${esc(r.feedback_tanglish)}</div>`;
+    if (r.passed) loadDashboard();
+  });
+};
+$("portfolio-load").addEventListener("click", async () => {
+  const p = await api(`/api/portfolio?learner_id=${store.learnerId}`);
+  $("portfolio-box").innerHTML =
+    `<p><strong>${esc(p.learner.name)}</strong> · ⭐ ${p.learner.xp} XP · 🔥 ${p.learner.streak_days} days</p>
+     <p>Projects: ${p.projects.length} · Strong: ${p.strong_concepts.map(esc).join(", ") || "in progress"}</p>
+     <ul>${p.resume_bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
+     <p class="muted">${esc(p.next_steps_tanglish)}</p>`;
+});
+$("trace-run").addEventListener("click", async () => {
+  const r = await api("/api/code/trace", { method: "POST",
+    body: JSON.stringify({ code: $("trace-code").value }) });
+  $("trace-out").innerHTML = r.steps.map((s, i) =>
+    `<p>Step ${i + 1} · Line ${s.line} · ${esc(JSON.stringify(s.variables))}${s.output_so_far ? " · Output: " + esc(s.output_so_far) : ""}</p>`).join("")
+    + `<div class="feedback ${r.ok ? "good" : "bad"}">Final output: ${esc(r.output || "—")} ${esc(r.error_tanglish || "")}</div>`;
+});
+$("notes-search").addEventListener("click", async () => {
+  try {
+    const r = await api("/api/notes/search", { method: "POST", body: JSON.stringify({
+      notes_text: $("notes-text").value, question: $("notes-q").value }) });
+    $("notes-out").innerHTML = `<div class="feedback info">${esc(r.answer_tanglish)}<br><small>${esc(r.note)}</small></div>`;
+  } catch (e) { $("notes-out").innerHTML = `<div class="feedback bad">${esc(e.message)}</div>`; }
+});
+loadSimulations();
