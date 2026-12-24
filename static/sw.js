@@ -1,6 +1,6 @@
 // Friendly Python service worker — app shell cache (offline la open aagum).
 // API calls cache panna maatom (progress data fresh-aa irukkanum).
-const CACHE = "puriyum-ai-v1";
+const CACHE = "friendly-python-v4";
 const SHELL = ["/", "/static/styles.css", "/static/app.js", "/manifest.json",
                "/static/icons/icon-192.png", "/static/icons/icon-512.png"];
 
