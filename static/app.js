@@ -1,0 +1,297 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+const store = {
+  get learnerId() { return localStorage.getItem("puriyum_learner_id"); },
+  set learnerId(v) { localStorage.setItem("puriyum_learner_id", v); },
+  get profile() { try { return JSON.parse(localStorage.getItem("puriyum_profile") || "null"); } catch { return null; } },
+  set profile(v) { localStorage.setItem("puriyum_profile", JSON.stringify(v)); },
+};
+let chatHistory = [];
+let currentLesson = null;
+let puriyalaAttempt = 0;
+let hintsShown = 0;
+let diagAnswers = {};
+
+async function api(path, options = {}) {
+  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
+  if (!res.ok) {
+    let msg = "Server error. Marubadiyum try pannunga.";
+    try { msg = (await res.json()).detail || msg; } catch {}
+    throw new Error(msg);
+  }
+  return res.json();
+}
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function show(view) {
+  for (const v of ["onboarding", "diagnostic", "home", "learn", "teacher", "more"])
+    $("view-" + v).hidden = v !== view;
+  document.querySelectorAll("#tabbar button").forEach((b) =>
+    b.classList.toggle("active", b.dataset.view === view));
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll("#tabbar button").forEach((b) =>
+  b.addEventListener("click", () => { show(b.dataset.view); if (b.dataset.view === "home") loadDashboard(); }));
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) {
+    alert("Indha browser la voice read-aloud illa. Text padichu paarunga.");
+    return;
+  }
+  speechSynthesis.cancel();
+  const clean = text.replace(/[*_`#]/g, "");
+  const utter = new SpeechSynthesisUtterance(clean.slice(0, 600));
+  utter.lang = /[\u0B80-\u0BFF]/.test(clean) ? "ta-IN" : "en-IN";
+  utter.rate = 0.92;
+  speechSynthesis.speak(utter);
+}
+
+// ---------- Onboarding + diagnostic ----------
+$("ob-start").addEventListener("click", async () => {
+  const name = $("ob-name").value.trim();
+  if (!name) { alert("Peru podunga"); return; }
+  try {
+    const learner = await api("/api/learners", { method: "POST", body: JSON.stringify({
+      name, language: $("ob-language").value, interest: $("ob-interest").value,
+      goal: $("ob-goal").value, daily_minutes: Number($("ob-minutes").value) }) });
+    store.learnerId = learner.id; store.profile = learner;
+    await loadDiagnostic();
+  } catch (e) { alert(e.message); }
+});
+
+async function loadDiagnostic() {
+  const data = await api("/api/diagnostic");
+  $("diag-note").textContent = data.note_tanglish;
+  diagAnswers = {};
+  $("diag-questions").innerHTML = data.questions.map((q) => `
+    <div class="card" style="box-shadow:none;background:transparent;padding:8px 0">
+      <p><strong>${esc(q.question)}</strong></p>
+      ${q.options.map((o, i) => `<button class="q-option" data-q="${q.id}" data-i="${i}">${esc(o)}</button>`).join("")}
+      <button class="q-option" data-q="${q.id}" data-i="-1">Theriyaadhu 🤷</button>
+    </div>`).join("");
+  document.querySelectorAll(".q-option").forEach((b) => b.addEventListener("click", () => {
+    diagAnswers[b.dataset.q] = Number(b.dataset.i);
+    document.querySelectorAll(`.q-option[data-q="${b.dataset.q}"]`)
+      .forEach((x) => x.classList.toggle("selected", x === b));
+  }));
+  show("diagnostic");
+}
+
+$("diag-submit").addEventListener("click", async () => {
+  try {
+    const result = await api(`/api/learners/${store.learnerId}/diagnostic`,
+      { method: "POST", body: JSON.stringify({ answers: diagAnswers }) });
+    alert(result.message_tanglish);
+    enterApp();
+  } catch (e) { alert(e.message); }
+});
+
+// ---------- Home / dashboard ----------
+async function loadDashboard() {
+  if (!store.learnerId) return;
+  try {
+    const d = await api(`/api/learners/${store.learnerId}/dashboard`);
+    store.profile = d.learner;
+    $("home-greeting").textContent = `Vanakkam, ${d.learner.name} 👋`;
+    $("home-plan").textContent = d.today_plan_tanglish;
+    $("stat-xp").textContent = d.learner.xp;
+    $("stat-streak").textContent = d.learner.streak_days;
+    $("stat-level").textContent = d.learner.level;
+    $("xpBadge").hidden = false;
+    $("xpBadge").textContent = `⭐ ${d.learner.xp} XP · 🔥 ${d.learner.streak_days}`;
+    $("revision-list").innerHTML = d.revision_queue.length
+      ? d.revision_queue.map((r) => `<p>📌 <strong>${esc(r.concept)}</strong> — mastery ${r.mastery_percent}%
+          ${r.lesson_slug ? `<button class="secondary" onclick="openLesson('${r.lesson_slug}')">Revise pannunga</button>` : ""}</p>`).join("")
+      : `<p class="muted">Revision due illa. Lesson mudicha inga varum.</p>`;
+    $("mastery-list").innerHTML = d.mastery.length
+      ? d.mastery.map((m) => `<div class="mastery-row"><span><b>${esc(m.concept)}</b><span>${m.mastery_percent}%</span></span>
+          <div class="bar"><i style="width:${m.mastery_percent}%"></i></div></div>`).join("")
+      : `<p class="muted">Diagnostic/lesson mudicha mastery theriyum.</p>`;
+  } catch { /* offline — cached UI kaattum */ }
+}
+$("home-continue").addEventListener("click", () => { show("learn"); });
+
+// ---------- Lessons ----------
+async function loadLessons() {
+  const data = await api("/api/lessons");
+  $("lesson-list").innerHTML = `<h2>30 Lessons — Zero to Developer</h2>` + data.lessons.map((l, i) => `
+    <button class="lesson-item" onclick="openLesson('${l.slug}')">
+      <span>${i + 1}. ${esc(l.title)}<small>${esc(l.stage)}</small></span>
+      <span class="badge ${l.status}">${l.status === "playable" ? "▶ Playable" : "Outline"}</span>
+    </button>`).join("");
+}
+
+window.openLesson = async function (slug) {
+  show("learn");
+  const interest = store.profile?.interest || "shop";
+  const lesson = await api(`/api/lessons/${slug}?interest=${interest}`);
+  currentLesson = lesson; puriyalaAttempt = 0; hintsShown = 0;
+  $("lesson-list").hidden = true;
+  const d = $("lesson-detail");
+  d.hidden = false;
+  d.innerHTML = `
+    <button class="secondary" onclick="backToLessons()">← Lessons</button>
+    <div class="card">
+      <h2>${esc(lesson.title)}</h2>
+      <span class="badge ${lesson.status}">${lesson.status === "playable" ? "Playable lesson" : "Outline lesson"}</span>
+      <p>${esc(lesson.explain_tanglish)}</p>
+      ${lesson.analogy ? `<p>💡 ${esc(lesson.analogy)}</p>` : ""}
+      ${lesson.code_example ? `<pre>${esc(lesson.code_example)}</pre>` : ""}
+      ${lesson.common_mistakes?.length ? `<p><strong>Common mistakes:</strong></p><ul>${
+        lesson.common_mistakes.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : ""}
+      <button class="secondary" id="btn-voice">🔊 Voice la kelunga</button>
+      <button class="secondary" id="btn-puriyala">😕 Puriyala — vera maadhiri sollunga</button>
+      <div id="puriyala-box"></div>
+    </div>
+    ${lesson.exercise ? `
+    <div class="card">
+      <h3>Neenga try pannunga ✍️</h3>
+      <p>${esc(lesson.exercise.prompt)}</p>
+      <div class="editor-wrap" id="editor-wrap">
+        <div id="line-numbers"><div>1</div></div>
+        <textarea id="code-editor" spellcheck="false" autocapitalize="off" autocomplete="off"
+          placeholder="Inga code ezhudhunge..."></textarea>
+      </div>
+      <p class="muted" id="editor-hint">Type panna line colour maarum: green = correct structure, red = thappu.</p>
+      <button class="secondary" id="btn-hint">Hint venum</button>
+      <div id="hint-box"></div>
+      <button class="primary" id="btn-check" style="margin-top:12px">Run & Check ▶</button>
+      <div id="exercise-result"></div>
+    </div>` : `
+    <div class="card"><p>Indha lesson outline dhaan — full exercise adutha update la varum.
+      Ippo <strong>Teacher</strong> tab la indha topic pathi kelunga.</p></div>`}`;
+  $("btn-voice").addEventListener("click", () =>
+    speak(lesson.title + ". " + lesson.explain_tanglish + " " + (lesson.analogy || "")));
+  $("btn-puriyala").addEventListener("click", puriyala);
+  if (lesson.exercise) {
+    $("code-editor").addEventListener("input", debounce(editorFeedback, 350));
+    $("btn-hint").addEventListener("click", () => {
+      const hints = currentLesson.hints || [];
+      if (hintsShown < hints.length) {
+        $("hint-box").innerHTML += `<div class="feedback info">💡 ${esc(hints[hintsShown])}</div>`;
+        hintsShown++;
+      } else $("hint-box").innerHTML += `<div class="feedback info">Hint mudinjiduchu — example marubadiyum paarunga.</div>`;
+    });
+    $("btn-check").addEventListener("click", checkExercise);
+  }
+  window.scrollTo(0, 0);
+};
+window.backToLessons = function () {
+  $("lesson-detail").hidden = true; $("lesson-list").hidden = false;
+};
+
+async function puriyala() {
+  const result = await api("/api/puriyala", { method: "POST", body: JSON.stringify({
+    lesson_slug: currentLesson.slug, attempt: puriyalaAttempt,
+    interest: store.profile?.interest || "shop", learner_id: store.learnerId }) });
+  puriyalaAttempt++;
+  $("puriyala-box").innerHTML = `<div class="feedback info">${esc(result.explanation_tanglish)}
+    <br><small>Style: ${esc(result.style)}${result.more_alternatives_available ? " · Puriyala na marubadiyum press pannunga, vera style varum" : ""}</small></div>
+    <button class="secondary" onclick="speakPuriyala()">🔊 Voice la kelunga</button>`;
+  window._puriyalaText = result.explanation_tanglish;
+}
+window.speakPuriyala = () => speak(window._puriyalaText || "");
+
+function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+async function editorFeedback() {
+  const code = $("code-editor").value;
+  const lineCount = code.split("\n").length;
+  $("line-numbers").innerHTML = Array.from({ length: lineCount }, (_, i) => `<div>${i + 1}</div>`).join("");
+  if (!code.trim()) { $("editor-wrap").className = "editor-wrap"; return; }
+  try {
+    const fb = await api("/api/code/feedback", { method: "POST", body: JSON.stringify({ code }) });
+    const nums = $("line-numbers").children;
+    for (const line of fb.lines) {
+      const el = nums[line.line - 1];
+      if (!el) continue;
+      el.className = line.status === "error" ? "err" : line.status === "warning" ? "warn" : "good";
+      el.title = line.hint_tanglish;
+    }
+    const firstBad = fb.lines.find((l) => l.status === "error" || l.status === "warning");
+    $("editor-wrap").className = "editor-wrap " + (fb.syntax_ok && !firstBad ? "ok" : "bad");
+    $("editor-hint").textContent = firstBad
+      ? `Line ${firstBad.line}: ${firstBad.hint_tanglish}` : fb.summary_tanglish;
+  } catch { /* offline */ }
+}
+
+async function checkExercise() {
+  const code = $("code-editor").value;
+  const box = $("exercise-result");
+  try {
+    const r = await api("/api/exercises/check", { method: "POST", body: JSON.stringify({
+      lesson_slug: currentLesson.slug, code, learner_id: store.learnerId, hints_used: hintsShown }) });
+    box.innerHTML = `<div class="feedback ${r.correct ? "good" : "bad"}">
+      ${r.output ? `Output:\n${esc(r.output)}\n\n` : ""}${esc(r.feedback_tanglish)}
+      ${r.mastery ? `\nMastery: ${r.mastery.mastery_percent}%` : ""}</div>`;
+    if (r.correct) loadDashboard();
+  } catch (e) { box.innerHTML = `<div class="feedback bad">${esc(e.message)}</div>`; }
+}
+
+// ---------- Teacher chat ----------
+function addMsg(text, who, label) {
+  const div = document.createElement("div");
+  div.className = "msg " + who;
+  div.textContent = text;
+  if (label) { const s = document.createElement("small"); s.textContent = label; div.appendChild(s); }
+  if (who === "teacher") {
+    const b = document.createElement("button");
+    b.className = "secondary"; b.textContent = "🔊 Kelunga";
+    b.addEventListener("click", () => speak(text));
+    div.appendChild(document.createElement("br")); div.appendChild(b);
+  }
+  $("chat-log").appendChild(div);
+  $("chat-log").scrollTop = $("chat-log").scrollHeight;
+}
+async function sendChat() {
+  const input = $("chat-input");
+  const message = input.value.trim();
+  if (!message) return;
+  input.value = "";
+  addMsg(message, "user");
+  try {
+    const r = await api("/api/tutor/chat", { method: "POST", body: JSON.stringify({
+      message, interest: store.profile?.interest || "shop",
+      language: store.profile?.language || "tanglish",
+      learner_id: store.learnerId, history: chatHistory.slice(-6) }) });
+    addMsg(r.answer, "teacher", r.label_tanglish);
+    chatHistory.push({ role: "user", text: message }, { role: "assistant", text: r.answer });
+  } catch (e) { addMsg("Connect aagala: " + e.message, "teacher"); }
+}
+$("chat-send").addEventListener("click", sendChat);
+$("chat-input").addEventListener("keydown", (e) => { if (e.key === "Enter") sendChat(); });
+
+// ---------- More ----------
+async function loadMore() {
+  try {
+    const [projects, interview, agents, status] = await Promise.all([
+      api("/api/projects"), api("/api/interview"), api("/api/agents"), api("/api/system/status")]);
+    $("projects-list").innerHTML = projects.projects.map((p) => `
+      <details><summary>Level ${p.level}: ${esc(p.title)}</summary>
+      <p>${esc(p.description_tanglish)}</p><p class="muted">Skills: ${p.skills.map(esc).join(", ")}</p>
+      <ol>${p.milestones.map((m) => `<li>${esc(m)}</li>`).join("")}</ol></details>`).join("");
+    $("interview-list").innerHTML = interview.questions.map((q) => `
+      <details><summary>[${esc(q.topic)}] ${esc(q.question)}</summary>
+      <p class="muted">Hint: ${esc(q.hint_tanglish)}</p></details>`).join("");
+    $("agents-list").innerHTML = agents.agents.map((a) =>
+      `<p><strong>${esc(a.name)}</strong> — ${esc(a.job_tanglish)} <span class="muted">(${esc(a.status)})</span></p>`).join("");
+    $("status-note").textContent = "AI Teacher engine: " + status.llm.active_engine +
+      ". Outline lessons: " + status.outline_lessons.length + " (full exercise varum).";
+    $("teacher-label").textContent = status.llm.active_engine === "offline_tutor"
+      ? "Offline tutor mode — AI key connect panna full AI Teacher varum. Kelvi kelunga!"
+      : "AI Teacher ready — Tanglish/Tamil/English edhuvaalum kelunga.";
+  } catch { /* offline */ }
+}
+
+// ---------- Boot ----------
+function enterApp() {
+  $("tabbar").hidden = false;
+  show("home");
+  loadDashboard(); loadLessons(); loadMore();
+}
+if (store.learnerId) enterApp(); else show("onboarding");
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
+}
