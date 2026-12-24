@@ -122,7 +122,7 @@ def test_dynamic_question_no_repeat_and_submit():
 def test_new_playable_lessons():
     lessons = client.get("/api/lessons").json()["lessons"]
     playable = [l for l in lessons if l["status"] == "playable"]
-    assert len(playable) == 12
+    assert len(playable) == 18
     learner = _learner()
     r = client.post("/api/exercises/check", json={
         "lesson_slug": "python-dictionaries",
