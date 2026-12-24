@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<title>Puriyum AI — Coding, unga style la</title>
+<title>Friendly Python — Coding, unga style la</title>
 <meta name="description" content="Adaptive coding tutor in Tanglish/Tamil/English. Zero la irundhu developer varaikkum.">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/static/icons/icon-192.png">
@@ -16,8 +16,8 @@
 <body>
 <header class="topbar">
   <div>
-    <h1>Puriyum AI</h1>
-    <p id="tagline">Coding, unga style la puriyum</p>
+    <h1>Friendly Python</h1>
+    <p id="tagline">Learn. Understand. Build. Debug. Master.</p>
   </div>
   <div id="xpBadge" class="xp-badge" hidden></div>
 </header>
@@ -107,7 +107,7 @@
       <div id="chat-history-bar"></div><div id="chat-log" class="chat-log"></div>
       <div class="chat-row">
         <input id="chat-input" placeholder="Loop na enna? nu kelunga">
-        <button id="chat-send" class="primary">Send</button>
+        <button id="chat-mic" class="secondary" title="Voice la kelunga">🎤</button><button id="chat-send" class="primary">Send</button>
       </div>
     </div>
   </section>
@@ -124,6 +124,19 @@
         <button class="secondary" id="auth-register">Pudhu account create pannunga</button>
       </div>
       <button class="secondary" id="auth-logout" hidden>Logout</button>
+    </div>
+    <div class="card"><h3>📸 Code photo explain</h3>
+      <p class="muted">Code illa error photo upload pannunga — AI line by line explain pannum.</p>
+      <input type="file" id="photo-input" accept="image/png,image/jpeg,image/webp">
+      <button class="primary" id="photo-send">Explain pannunga</button>
+      <div id="photo-result"></div>
+    </div>
+    <div class="card"><h3>🐍 Real Python run pannunga (Pyodide)</h3>
+      <p class="muted">Browser laye real Python run aagum. First time load konjam neram aagum.</p>
+      <textarea id="pyodide-code" rows="5" spellcheck="false">for i in range(1, 4):
+    print("Vanakkam", i)</textarea>
+      <button class="primary" id="pyodide-run">Run ▶</button>
+      <pre id="pyodide-out"></pre>
     </div>
     <div class="card"><h3>Projects ladder</h3><div id="projects-list"></div></div>
     <div class="card"><h3>Mock interview</h3><div id="interview-list"></div></div>
@@ -144,6 +157,7 @@
   <button data-view="more">•••<span>More</span></button>
 </nav>
 
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>
