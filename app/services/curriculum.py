@@ -1,0 +1,293 @@
+"""Zero-to-developer curriculum — 30 lessons.
+
+Honest status: Python basics 8 lessons FULLY PLAYABLE (explain + example +
+exercise + hints + Puriyala). Matha 22 lessons OUTLINE content (enna padikalam,
+yen mukkiyam, topics) — exercise innum illa, 'outline' nu clear-aa mark.
+"""
+
+ROADMAP = [
+    {"stage": 1, "slug": "python-basics", "title": "Python Basics", "status": "playable",
+     "topics": ["print", "variables", "numbers", "input", "conditions", "loops", "functions", "lists"]},
+    {"stage": 2, "slug": "python-next", "title": "Python Next Level", "status": "outline",
+     "topics": ["strings", "dictionaries", "files", "errors", "modules", "OOP basics"]},
+    {"stage": 3, "slug": "dsa", "title": "Problem Solving & DSA", "status": "outline",
+     "topics": ["logic", "arrays/strings", "searching/sorting", "stack/queue", "Big-O"]},
+    {"stage": 4, "slug": "web", "title": "Web: HTML/CSS/JavaScript", "status": "outline",
+     "topics": ["HTML", "CSS", "JavaScript", "DOM", "fetch API"]},
+    {"stage": 5, "slug": "sql-api", "title": "SQL & Backend APIs", "status": "outline",
+     "topics": ["SQL tables", "SELECT/JOIN", "FastAPI", "auth", "testing"]},
+    {"stage": 6, "slug": "git-deploy", "title": "Git, Projects & Deployment", "status": "outline",
+     "topics": ["Git/GitHub", "capstone project", "Docker", "cloud deploy", "portfolio"]},
+    {"stage": 7, "slug": "interview", "title": "Interview Preparation", "status": "outline",
+     "topics": ["coding questions", "project explain", "HR questions", "resume"]},
+]
+
+ANALOGIES = {
+    "print": {"shop": "Shop board la 'Open' nu ezhudhuradhu maadhiri — print screen la kaattum.",
+              "bike": "Bike meter la speed theriyuradhu maadhiri — print value-a screen la kaattum.",
+              "food": "Menu card la dish peru theriyuradhu maadhiri — print screen la kaattum.",
+              "cricket": "Scoreboard la score theriyuradhu maadhiri — print screen la kaattum.",
+              "general": "Notebook la ezhudhi kaatturadhu maadhiri — print screen la kaattum."},
+    "variables": {"shop": "Variable na peru vacha dabba. 'price' dabba la 20 vacha, price na 20.",
+                  "bike": "Variable na peru vacha box. 'speed' box la 60 vacha, speed na 60.",
+                  "food": "Variable na peru vacha paathiram. 'sugar' la 2 spoon vacha, sugar na 2.",
+                  "cricket": "Variable na peru vacha box. 'score' box la 100 vacha, score na 100.",
+                  "general": "Variable na peru vacha box. Peru solli value edukalam."},
+    "numbers": {"shop": "Bill calculation maadhiri: 4 tea x 20 rupees = 80.",
+                "bike": "Petrol calculation: 2 litre x 100 rupees = 200.",
+                "food": "4 dosa x 60 rupees = 240, adhe calculation dhaan code la.",
+                "cricket": "6 ball la ovvoru ball 4 runs na total 24.",
+                "general": "Calculator maadhiri dhaan, aana code la ezhudhurom."},
+    "input": {"shop": "Customer kitta 'enna venum?' nu kekkuradhu maadhiri input kelvi kekkum.",
+              "bike": "Petrol bunk la 'evlo litre?' nu kekkuradhu maadhiri.",
+              "food": "Hotel la order kekkuradhu maadhiri — input answer vaangum.",
+              "cricket": "Umpire kitta score kekkuradhu maadhiri.",
+              "general": "Kelvi ketu answer vaanguradhu dhaan input."},
+    "conditions": {"shop": "Stock irundha sell pannu, illana 'illa' nu sollu — adhu dhaan if/else.",
+                   "bike": "Petrol irundha po, illana bunk po — condition base panni mudivu.",
+                   "food": "Pasicha saapidu, illana wait pannu.",
+                   "cricket": "Score 200 mela na win, illana lose.",
+                   "general": "Condition true na oru velai, false na vera velai."},
+    "loops": {"shop": "10 customer-kum bill podanum na ore velaya 10 time — adhu loop.",
+              "bike": "Tyre suthuradhu maadhiri — ore velai marubadiyum marubadiyum.",
+              "food": "10 dosa sudanum na ore step 10 time.",
+              "cricket": "6 ball oru over — ore velai 6 time.",
+              "general": "Ore velaya pala time seiyuradhu dhaan loop."},
+    "functions": {"shop": "Bill podura velaya oru peru vachu save panna, eppo venum naalum koopdalam.",
+                  "bike": "Bike start panra steps set — oru peru vacha function.",
+                  "food": "Tea podura recipe — peru vachu, eppo venum naalum use pannalam.",
+                  "cricket": "Bowling action set — repeat panna ready.",
+                  "general": "Peru vacha velai set, marubadiyum use pannalam."},
+    "lists": {"shop": "Shelf la porul list maadhiri — pala porul ore idathula varisaiya.",
+              "bike": "Tool kit la tools varisaiya vachirukuradhu maadhiri.",
+              "food": "Menu list maadhiri — pala dish ore list la.",
+              "cricket": "Team players list maadhiri — 11 peru varisaiya.",
+              "general": "Pala value ore variable la varisaiya vachukuradhu dhaan list."},
+}
+
+
+def _playable(slug, concept, title, explain, example, mistakes, exercise, hints):
+    return {"slug": slug, "stage": "python-basics", "concept": concept, "title": title,
+            "status": "playable", "explain_tanglish": explain, "code_example": example,
+            "common_mistakes": mistakes, "exercise": exercise, "hints": hints}
+
+
+PLAYABLE_LESSONS = [
+    _playable("python-print", "print", "print — Screen la kaattu",
+              "print() bracket kulla irukkuradha screen la kaattum. Text na quotes: "
+              "print(\"Vanakkam\"). Number na quotes venaam: print(20).",
+              "print(\"Vanakkam\")\nprint(20)",
+              ["Print capital P — Python small p dhaan puriyum", "Text ku quotes podaama viduradhu"],
+              {"prompt": "Unga peru print pannunga. Example: print(\"Mohamed\")",
+               "check": "any_text_print"},
+              ["print( nu start pannunga", "Peru quotes kulla: print(\"...\")"]),
+    _playable("python-variables", "variables", "Variables — Peru vacha box",
+              "Variable na peru vacha box. price = 20 na price box la 20. "
+              "print(price) panna 20 theriyum. Variable ku quotes poda koodadhu.",
+              "price = 20\nprint(price)",
+              ["print(\"price\") quotes potta peru dhaan theriyum, value theriyaadhu",
+               "Variable peru spelling maathi ezhuduradhu"],
+              {"prompt": "price = 20 create panni print(price) pannunga. Output 20 varanum.",
+               "expected_output": "20"},
+              ["First line: price = 20", "Second line: print(price) — quotes illaama"]),
+    _playable("python-numbers", "numbers", "Numbers & Calculation",
+              "Python calculator maadhiri: + add, - subtract, * multiply, / divide. "
+              "Numbers ku quotes poda koodadhu, quotes potta text aayidum.",
+              "price = 20\nquantity = 4\ntotal = price * quantity\nprint(total)",
+              ["\"20\" quotes potta calculation nadakaadhu"],
+              {"prompt": "price=20, quantity=4, total calculate panni print pannunga. Output 80.",
+               "expected_output": "80"},
+              ["total = price * quantity", "print(total)"]),
+    _playable("python-input", "input", "input — User kitta kelunga",
+              "input() user kitta kelvi kekkum, answer-a variable la save pannum. "
+              "Answer eppovum text dhaan varum; number calculation ku int() venum.",
+              "name = input(\"Unga peru enna? \")\nprint(\"Vanakkam\", name)",
+              ["input answer text — calculation ku int(input(...)) venum"],
+              {"prompt": "shop = input(\"Shop peru enna? \") ezhudhi print(shop) pannunga. "
+                         "(Test answer automatic-aa 'Sri Lakshmi Stores' varum)",
+               "expected_output": "Sri Lakshmi Stores", "simulated_input": ["Sri Lakshmi Stores"]},
+              ["shop = input(\"Shop peru enna? \")", "print(shop)"]),
+    _playable("python-conditions", "conditions", "if / else — Mudivu edukkuradhu",
+              "if condition true na ulla code run aagum, illana else run aagum. "
+              "if line kadaisila ':' podanum, ulla lines ku 4 space vidanum.",
+              "marks = 50\nif marks >= 40:\n    print(\"Pass\")\nelse:\n    print(\"Fail\")",
+              ["if line la ':' marandhururadhu", "Ulla line ku space vidaama ezhuduradhu",
+               "= (save) vs == (equal-aa check) confuse aaguradhu"],
+              {"prompt": "stock = 0 vachu, stock > 0 na print(\"Irukku\"), illana print(\"Illa\") "
+                         "ezhudhunge. Output: Illa",
+               "expected_output": "Illa"},
+              ["stock = 0", "if stock > 0:", "    print(\"Irukku\")", "else:", "    print(\"Illa\")"]),
+    _playable("python-loops", "loops", "for loop — Marubadiyum marubadiyum",
+              "for loop ore velaya pala time seiyum. range(3) na 0,1,2 — moonu time. "
+              "Ulla lines ku 4 space vidanum.",
+              "for i in range(3):\n    print(\"Vanakkam\")",
+              ["range(3) 1 la irundhu start nu nenaikuradhu — 0 la irundhu dhaan",
+               "Loop ulla line ku space vidaama viduradhu"],
+              {"prompt": "for loop vachu 1, 2, 3 print pannunga (ovvonna thani line). "
+                         "Hint: range(1, 4) use pannunga.",
+               "expected_output": "1\n2\n3"},
+              ["for i in range(1, 4):", "    print(i)"]),
+    _playable("python-functions", "functions", "Functions — Peru vacha velai",
+              "Function na peru vacha velai set. def vachu create pannuvom, peru solli "
+              "koopduvom. return vachu answer thirumba kudukum.",
+              "def total(price, qty):\n    return price * qty\n\nprint(total(20, 4))",
+              ["Function create panni koopdaama viduradhu", "return vs print confuse"],
+              {"prompt": "def double(n): return n * 2 — aprom print(double(10)) pannunga. Output 20.",
+               "expected_output": "20"},
+              ["def double(n):", "    return n * 2", "print(double(10))"]),
+    _playable("python-lists", "lists", "Lists — Varisaiya vachuko",
+              "List pala value ore variable la varisaiya vachukum: items = [\"tea\", \"coffee\"]. "
+              "Counting 0 la irundhu: items[0] first. len(items) evlo irukku nu sollum. "
+              "append() pudhu item add pannum.",
+              "items = [\"tea\", \"coffee\"]\nprint(items[0])\nprint(len(items))",
+              ["First item index 1 nu nenaikuradhu — 0 dhaan", "List ku [] bracket marandhururadhu"],
+              {"prompt": "items = [\"tea\", \"coffee\", \"juice\"] create panni print(len(items)) "
+                         "pannunga. Output 3.",
+               "expected_output": "3"},
+              ["items = [\"tea\", \"coffee\", \"juice\"]", "print(len(items))"]),
+]
+
+_OUTLINE = [
+    ("python-strings", "python-next", "strings", "Strings — Text velai",
+     "Text-a cut panna, join panna, upper/lower panna, f-string la value serka kathukalam."),
+    ("python-dictionaries", "python-next", "dictionaries", "Dictionaries — Peru-value jodi",
+     "Shop bill maadhiri: {\"tea\": 20, \"coffee\": 30} — peru solli value edukalam."),
+    ("python-files", "python-next", "files", "Files — Save & Read",
+     "Data-va file la save panni marubadiyum padikuradhu; CSV/JSON basics."),
+    ("python-errors", "python-next", "errors", "Error Handling — try/except",
+     "Program crash aagaama error-a handle panradhu; real app ku mukkiyam."),
+    ("python-modules", "python-next", "modules", "Modules & pip",
+     "Ready-made library use panradhu, pip install, import epdi work aagum."),
+    ("python-oop", "python-next", "oop", "OOP Basics — Class & Object",
+     "Class na blueprint, object na adhu la irundhu senja porul. Interview mukkiyam."),
+    ("dsa-logic", "dsa", "logic", "Logic Building",
+     "Problem-a chinna chinna step-aa pirikuradhu; pattern problems practice."),
+    ("dsa-arrays", "dsa", "arrays", "Arrays & Strings Problems",
+     "Two-pointer, sliding window maadhiri interview pattern basics."),
+    ("dsa-search-sort", "dsa", "search_sort", "Searching & Sorting",
+     "Linear/binary search, sorting epdi work aagum, eppo edhu use pannanum."),
+    ("dsa-stack-queue", "dsa", "stack_queue", "Stack, Queue, Linked List",
+     "Plate aduppu (stack), queue varisai — data structure basics."),
+    ("dsa-big-o", "dsa", "big_o", "Big-O — Speed Measure",
+     "Code evlo fast nu solla oru language; interview la kandippa kepanga."),
+    ("web-html", "web", "html", "HTML — Page Structure",
+     "Web page oda skeleton: heading, paragraph, button, form."),
+    ("web-css", "web", "css", "CSS — Style & Layout",
+     "Colour, spacing, flexbox — page-a azhaga kaatturadhu."),
+    ("web-javascript", "web", "javascript", "JavaScript Basics",
+     "Browser la run aagura language; button click, value change."),
+    ("web-dom-fetch", "web", "dom", "DOM & Fetch API",
+     "Page-a JavaScript vachu maathuradhu, server kitta data kekkuradhu."),
+    ("sql-basics", "sql-api", "sql", "SQL Basics — Tables & SELECT",
+     "Database table la data vachu, SELECT/WHERE vachu edukkuradhu."),
+    ("sql-join", "sql-api", "sql_join", "SQL JOIN & PostgreSQL",
+     "Rendu table join panna, real database PostgreSQL use panna."),
+    ("api-fastapi", "sql-api", "fastapi", "Backend API — FastAPI",
+     "Indha app oda backend maadhiri API create panradhu, routes, JSON."),
+    ("api-auth-testing", "sql-api", "auth", "Auth, JWT & Testing",
+     "Login system, password safe-aa vachukuradhu, pytest vachu test."),
+    ("git-github", "git-deploy", "git", "Git & GitHub",
+     "Code history save panna, GitHub la push panna, portfolio start."),
+    ("project-capstone", "git-deploy", "capstone", "Capstone Project",
+     "Sondha real project: plan, build, README, demo — interview ku idhu dhaan proof."),
+    ("deploy-docker-cloud", "git-deploy", "deployment", "Docker & Cloud Deploy",
+     "App-a internet la poduradhu: Docker, Render/Vercel, domain, HTTPS."),
+]
+
+OUTLINE_LESSONS = [
+    {"slug": slug, "stage": stage, "concept": concept, "title": title, "status": "outline",
+     "explain_tanglish": explain + " (Indha lesson outline dhaan — full exercise version "
+                                   "adutha update la varum. Ippo AI Teacher kitta idha pathi kelunga.)",
+     "code_example": "", "common_mistakes": [], "exercise": None, "hints": []}
+    for slug, stage, concept, title, explain in _OUTLINE
+]
+
+LESSONS = PLAYABLE_LESSONS + OUTLINE_LESSONS
+assert len(LESSONS) == 30, len(LESSONS)
+
+DIAGNOSTIC = [
+    {"id": "d1", "concept": "print", "question": "Screen la 'Vanakkam' kaatta enna ezhudhanum?",
+     "options": ["print(\"Vanakkam\")", "Print Vanakkam", "show Vanakkam"], "answer": 0},
+    {"id": "d2", "concept": "variables", "question": "price = 20 na enna artham?",
+     "options": ["price box la 20 vachachu", "price-um 20-um equal-aa nu check", "20 print aagum"],
+     "answer": 0},
+    {"id": "d3", "concept": "numbers", "question": "print(10 * 3) output enna?",
+     "options": ["103", "30", "10*3"], "answer": 1},
+    {"id": "d4", "concept": "loops", "question": "Ore velaya 10 time seiyya edhu use pannalam?",
+     "options": ["loop (for)", "print", "variable"], "answer": 0},
+    {"id": "d5", "concept": "functions", "question": "Function na enna?",
+     "options": ["Peru vacha velai set, marubadiyum use pannalam", "Oru number", "Error message"],
+     "answer": 0},
+]
+
+# Puriyala: 9 explanation styles rotate aagum — Explain Until You Understand.
+PURIYALA_STYLES = ["vera_example", "step_by_step", "interest_analogy", "real_life",
+                   "code_walkthrough", "common_mistake", "chinna_exercise",
+                   "summary_one_line", "teach_back"]
+
+
+def puriyala_explanation(lesson: dict, attempt: int, interest: str) -> tuple[str, str, bool]:
+    """Return (explanation, style, more_available). 9 style rotate, aprom summary."""
+    concept, title = lesson["concept"], lesson["title"]
+    analogy = ANALOGIES.get(concept, {}).get(interest) or \
+        ANALOGIES.get(concept, {}).get("general", "")
+    example = lesson.get("code_example") or ""
+    mistakes = lesson.get("common_mistakes") or []
+    style = PURIYALA_STYLES[attempt % len(PURIYALA_STYLES)]
+    texts = {
+        "vera_example": f"Vera angle la paakalaam. {lesson['explain_tanglish']}",
+        "step_by_step": f"Step by step: 1) Lesson peru: {title}. 2) Example code paarunga:\n{example}\n"
+                        "3) Ovvoru line-um enna seiyudhu nu vaai vittu sollunga. 4) Aprom exercise try pannunga.",
+        "interest_analogy": analogy or f"{title} — unga interest example la yosichu paarunga.",
+        "real_life": f"Real life la idhu enga varum? {analogy} Code la adhe velai dhaan nadakkum, "
+                     "aana computer seiyum.",
+        "code_walkthrough": f"Code line by line:\n{example}\nFirst line la irundhu, ovvoru line mudinjadhum "
+                            "enna value maarudhu nu yosinga.",
+        "common_mistake": ("Ellarum panra thappu: " + "; ".join(mistakes)) if mistakes else
+                          "Thappu panna bayapada venaam — error message dhaan teacher. Red line paarunga.",
+        "chinna_exercise": "Chinna try: example code la oru number/text maathi run panni paarunga. "
+                           "Output enna varum nu munaadiye guess pannunga, aprom check pannunga.",
+        "summary_one_line": f"Oru line summary: {lesson['explain_tanglish'].split('.')[0]}.",
+        "teach_back": "Ippo neenga teacher: indha concept-a friend ku explain panra maadhiri "
+                      "2 line la AI Teacher chat la ezhudhunge. Thappu irundha naan correct panren.",
+    }
+    more = attempt + 1 < len(PURIYALA_STYLES)
+    return texts[style], style, more
+
+
+PROJECTS = [
+    {"level": 1, "title": "Tea Shop Bill Calculator", "skills": ["print", "variables", "numbers", "input"],
+     "description_tanglish": "Tea/coffee quantity ketu total bill print panra program.",
+     "milestones": ["Menu print pannu", "Quantity input vaangu", "Total calculate + print"]},
+    {"level": 2, "title": "Marks Pass/Fail Checker", "skills": ["conditions", "input"],
+     "description_tanglish": "Marks input vachu Pass/Fail + grade sollum.",
+     "milestones": ["Marks input", "if/elif grade logic", "Result print"]},
+    {"level": 3, "title": "Expense Tracker (List)", "skills": ["lists", "loops", "functions"],
+     "description_tanglish": "Daily selavu list la add panni total + average kaattum.",
+     "milestones": ["Expense add function", "Loop vachu total", "Average print"]},
+    {"level": 4, "title": "Shop Stock Manager", "skills": ["dictionaries", "functions", "files"],
+     "description_tanglish": "Porul stock add/remove, low-stock alert. (Outline skills thevai)",
+     "milestones": ["Stock dictionary", "Add/remove functions", "File la save"]},
+    {"level": 5, "title": "Sondha Web App + Deploy", "skills": ["html", "fastapi", "git", "deployment"],
+     "description_tanglish": "Capstone: sondha idea, web app, GitHub, live link. Interview proof.",
+     "milestones": ["Idea + plan", "Backend API", "Frontend", "Deploy + README"]},
+]
+
+INTERVIEW_QUESTIONS = [
+    {"topic": "python", "question": "Variable na enna? Example oda sollunga.",
+     "hint_tanglish": "Peru vacha box example sollunga: price = 20."},
+    {"topic": "python", "question": "List kum tuple kum enna difference?",
+     "hint_tanglish": "List maathalam (mutable), tuple maatha mudiyaadhu."},
+    {"topic": "python", "question": "Function yen use panrom?",
+     "hint_tanglish": "Ore velaya marubadiyum ezhudhaama reuse panna."},
+    {"topic": "dsa", "question": "Binary search epdi work aagum?",
+     "hint_tanglish": "Sorted list la naduvula paathu, paadhi paadhiya kammi pannum."},
+    {"topic": "project", "question": "Unga project pathi 2 minute sollunga.",
+     "hint_tanglish": "Problem → solution → technology → enna kathukiteenga."},
+    {"topic": "hr", "question": "Tell me about yourself.",
+     "hint_tanglish": "Peru, college, skill, project, goal — 4 line ready veinga."},
+    {"topic": "hr", "question": "Yen indha company?",
+     "hint_tanglish": "Company work + unga skill connect panni sollunga."},
+    {"topic": "sql", "question": "SELECT query epdi ezhudhuveenga?",
+     "hint_tanglish": "SELECT peru FROM students WHERE marks > 40;"},
+]
