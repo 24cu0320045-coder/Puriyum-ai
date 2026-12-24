@@ -150,9 +150,11 @@ def test_ai_teacher_offline_fallback_labelled():
     assert answer["engine"] == "offline_tutor"
     assert "Offline" in answer["label_tanglish"]
     unknown = client.post("/api/tutor/chat", json={
-        "message": "Quantum physics explain pannunga"}).json()
+        "message": "Quantum physics pathi sollunga"}).json()
     assert unknown["engine"] == "offline_tutor"
-    assert "poi solla maaten" in unknown["answer"]
+    assert "variable" in unknown["answer"]  # guides to topics, never bare "I don't know"
+    hi = client.post("/api/tutor/chat", json={"message": "hi"}).json()
+    assert "Vanakkam" in hi["answer"]
 
 
 def test_projects_interview_agents():
