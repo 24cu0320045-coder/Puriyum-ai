@@ -21,7 +21,7 @@ async function api(path, options = {}) {
   if (store.token) headers.Authorization = "Bearer " + store.token;
   const res = await fetch(path, { ...options, headers });
   if (!res.ok) {
-    let msg = "Server error. Marubadiyum try pannunga.";
+    let msg = "Server error. Please try again.";
     try { msg = (await res.json()).detail || msg; } catch {}
     throw new Error(msg);
   }
@@ -42,7 +42,7 @@ document.querySelectorAll("#tabbar button").forEach((b) =>
 
 function speak(text) {
   if (!("speechSynthesis" in window)) {
-    alert("Indha browser la voice read-aloud illa. Text padichu paarunga.");
+    alert("Voice read-aloud is not available in this browser.");
     return;
   }
   speechSynthesis.cancel();
@@ -56,7 +56,7 @@ function speak(text) {
 // ---------- Onboarding + diagnostic ----------
 $("ob-start").addEventListener("click", async () => {
   const name = $("ob-name").value.trim();
-  if (!name) { alert("Peru podunga"); return; }
+  if (!name) { alert("Please enter your name"); return; }
   try {
     const learner = await api("/api/learners", { method: "POST", body: JSON.stringify({
       name, language: $("ob-language").value, interest: $("ob-interest").value,
@@ -74,7 +74,7 @@ async function loadDiagnostic() {
     <div class="card" style="box-shadow:none;background:transparent;padding:8px 0">
       <p><strong>${esc(q.question)}</strong></p>
       ${q.options.map((o, i) => `<button class="q-option" data-q="${q.id}" data-i="${i}">${esc(o)}</button>`).join("")}
-      <button class="q-option" data-q="${q.id}" data-i="-1">Theriyaadhu 🤷</button>
+      <button class="q-option" data-q="${q.id}" data-i="-1">I don't know 🤷</button>
     </div>`).join("");
   document.querySelectorAll(".q-option").forEach((b) => b.addEventListener("click", () => {
     diagAnswers[b.dataset.q] = Number(b.dataset.i);
@@ -99,7 +99,7 @@ async function loadDashboard() {
   try {
     const d = await api(`/api/learners/${store.learnerId}/dashboard`);
     store.profile = d.learner;
-    $("home-greeting").textContent = `Vanakkam, ${d.learner.name} 👋`;
+    $("home-greeting").textContent = `Welcome, ${d.learner.name} 👋`;
     $("home-plan").textContent = d.today_plan_tanglish;
     $("stat-xp").textContent = d.learner.xp;
     $("stat-streak").textContent = d.learner.streak_days;
@@ -108,12 +108,12 @@ async function loadDashboard() {
     $("xpBadge").textContent = `⭐ ${d.learner.xp} XP · 🔥 ${d.learner.streak_days}`;
     $("revision-list").innerHTML = d.revision_queue.length
       ? d.revision_queue.map((r) => `<p>📌 <strong>${esc(r.concept)}</strong> — mastery ${r.mastery_percent}%
-          ${r.lesson_slug ? `<button class="secondary" onclick="openLesson('${r.lesson_slug}')">Revise pannunga</button>` : ""}</p>`).join("")
-      : `<p class="muted">Revision due illa. Lesson mudicha inga varum.</p>`;
+          ${r.lesson_slug ? `<button class="secondary" onclick="openLesson('${r.lesson_slug}')">Revise</button>` : ""}</p>`).join("")
+      : `<p class="muted">Nothing due yet. Finish a lesson and it will appear here.</p>`;
     $("mastery-list").innerHTML = d.mastery.length
       ? d.mastery.map((m) => `<div class="mastery-row"><span><b>${esc(m.concept)}</b><span>${m.mastery_percent}%</span></span>
           <div class="bar"><i style="width:${m.mastery_percent}%"></i></div></div>`).join("")
-      : `<p class="muted">Diagnostic/lesson mudicha mastery theriyum.</p>`;
+      : `<p class="muted">Mastery appears after the level check / lessons.</p>`;
   } catch { /* offline — cached UI kaattum */ }
 }
 $("home-continue").addEventListener("click", () => { show("learn"); });
@@ -146,29 +146,28 @@ window.openLesson = async function (slug) {
       ${lesson.code_example ? `<pre>${esc(lesson.code_example)}</pre>` : ""}
       ${lesson.common_mistakes?.length ? `<p><strong>Common mistakes:</strong></p><ul>${
         lesson.common_mistakes.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : ""}
-      <button class="secondary" id="btn-voice">🔊 Voice la kelunga</button>
-      <button class="secondary" id="btn-puriyala">😕 Puriyala — vera maadhiri sollunga</button>
-      <button class="secondary" onclick="practiceQuestion('${lesson.concept}')">❓ Practice kelvi</button>
+      <button class="secondary" id="btn-voice">🔊 Listen</button>
+      <button class="secondary" id="btn-puriyala">😕 I don't understand — explain differently</button>
+      <button class="secondary" onclick="practiceQuestion('${lesson.concept}')">❓ Practice question</button>
       <div id="puriyala-box"></div><div id="practice-box"></div>
-      <div class="mermaid">flowchart LR\n  A[Concept puriyunga] --> B[Example paarunga] --> C[Neenga try pannunga] --> D{Puriyudha?}\n  D -- Illa --> E[Puriyala: vera style] --> B\n  D -- Aama --> F[Adutha lesson]</div>
+      <div class="mermaid">flowchart LR\n  A[Understand concept] --> B[See example] --> C[You try] --> D{Understood?}\n  D -- No --> E[Explain in another style] --> B\n  D -- Yes --> F[Next lesson]</div>
     </div>
     ${lesson.exercise ? `
     <div class="card">
-      <h3>Neenga try pannunga ✍️</h3>
+      <h3>Your turn — try it ✍️</h3>
       <p>${esc(lesson.exercise.prompt)}</p>
       <div class="editor-wrap" id="editor-wrap">
         <div id="line-numbers"><div>1</div></div>
         <textarea id="code-editor" spellcheck="false" autocapitalize="off" autocomplete="off"
-          placeholder="Inga code ezhudhunge..."></textarea>
+          placeholder="Write your code here..."></textarea>
       </div>
-      <p class="muted" id="editor-hint">Type panna line colour maarum: green = correct structure, red = thappu.</p>
-      <button class="secondary" id="btn-hint">Hint venum</button>
+      <p class="muted" id="editor-hint">As you type, line colours change: green = good structure, red = mistake.</p>
+      <button class="secondary" id="btn-hint">Show hint</button>
       <div id="hint-box"></div>
       <button class="primary" id="btn-check" style="margin-top:12px">Run & Check ▶</button>
       <div id="exercise-result"></div>
     </div>` : `
-    <div class="card"><p>Indha lesson outline dhaan — full exercise adutha update la varum.
-      Ippo <strong>Teacher</strong> tab la indha topic pathi kelunga.</p></div>`}`;
+    <div class="card"><p>This is an outline lesson — the full exercise is coming in an update. Ask about this topic in the <strong>Teacher</strong> tab.</p></div>`}`;
   $("btn-voice").addEventListener("click", () =>
     speak(lesson.title + ". " + lesson.explain_tanglish + " " + (lesson.analogy || "")));
   $("btn-puriyala").addEventListener("click", puriyala);
@@ -179,7 +178,7 @@ window.openLesson = async function (slug) {
       if (hintsShown < hints.length) {
         $("hint-box").innerHTML += `<div class="feedback info">💡 ${esc(hints[hintsShown])}</div>`;
         hintsShown++;
-      } else $("hint-box").innerHTML += `<div class="feedback info">Hint mudinjiduchu — example marubadiyum paarunga.</div>`;
+      } else $("hint-box").innerHTML += `<div class="feedback info">No more hints — look at the example again.</div>`;
     });
     $("btn-check").addEventListener("click", checkExercise);
   }
@@ -195,8 +194,8 @@ async function puriyala() {
     interest: store.profile?.interest || "shop", learner_id: store.learnerId }) });
   puriyalaAttempt++;
   $("puriyala-box").innerHTML = `<div class="feedback info">${esc(result.explanation_tanglish)}
-    <br><small>Style: ${esc(result.style)}${result.more_alternatives_available ? " · Puriyala na marubadiyum press pannunga, vera style varum" : ""}</small></div>
-    <button class="secondary" onclick="speakPuriyala()">🔊 Voice la kelunga</button>`;
+    <br><small>Style: ${esc(result.style)}${result.more_alternatives_available ? " · Press again for another explanation style" : ""}</small></div>
+    <button class="secondary" onclick="speakPuriyala()">🔊 Listen</button>`;
   window._puriyalaText = result.explanation_tanglish;
 }
 window.speakPuriyala = () => speak(window._puriyalaText || "");
@@ -245,7 +244,7 @@ function addMsg(text, who, label) {
   if (label) { const s = document.createElement("small"); s.textContent = label; div.appendChild(s); }
   if (who === "teacher") {
     const b = document.createElement("button");
-    b.className = "secondary"; b.textContent = "🔊 Kelunga";
+    b.className = "secondary"; b.textContent = "🔊 Listen";
     b.addEventListener("click", () => speak(text));
     div.appendChild(document.createElement("br")); div.appendChild(b);
   }
@@ -259,7 +258,7 @@ async function sendChat() {
   input.value = "";
   addMsg(message, "user");
   const typing = document.createElement("div");
-  typing.className = "msg teacher typing"; typing.textContent = "Teacher yosikiraanga…";
+  typing.className = "msg teacher typing"; typing.textContent = "Teacher is thinking…";
   $("chat-log").appendChild(typing); $("chat-send").disabled = true;
   try {
     const r = await api("/api/tutor/chat", { method: "POST", body: JSON.stringify({
@@ -269,7 +268,7 @@ async function sendChat() {
     if (r.conversation_id) window._conversationId = r.conversation_id;
     addMsg(r.answer, "teacher", r.label_tanglish);
     chatHistory.push({ role: "user", text: message }, { role: "assistant", text: r.answer });
-  } catch (e) { addMsg("Connect aagala: " + e.message, "teacher"); }
+  } catch (e) { addMsg("Could not connect: " + e.message, "teacher"); }
   finally { typing.remove(); $("chat-send").disabled = false; $("chat-input").focus(); }
 }
 $("chat-send").addEventListener("click", sendChat);
@@ -290,10 +289,10 @@ async function loadMore() {
     $("agents-list").innerHTML = agents.agents.map((a) =>
       `<p><strong>${esc(a.name)}</strong> — ${esc(a.job_tanglish)} <span class="muted">(${esc(a.status)})</span></p>`).join("");
     $("status-note").textContent = "AI Teacher engine: " + status.llm.active_engine +
-      ". Outline lessons: " + status.outline_lessons.length + " (full exercise varum).";
+      ". Outline lessons: " + status.outline_lessons.length + " (full exercises coming).";
     $("teacher-label").textContent = status.llm.active_engine === "offline_tutor"
-      ? "Offline tutor mode — AI key connect panna full AI Teacher varum. Kelvi kelunga!"
-      : "AI Teacher ready — Tanglish/Tamil/English edhuvaalum kelunga.";
+      ? "Offline tutor mode — ask anything, explanations in Tanglish."
+      : "AI Teacher ready — ask in Tanglish, Tamil or English.";
   } catch { /* offline */ }
 }
 
@@ -313,22 +312,22 @@ if ("serviceWorker" in navigator) {
 function renderAccount() {
   const acc = store.account;
   $("account-status").textContent = acc
-    ? `Login aayirukeenga: ${acc.email} — progress account oda link aayirukku.`
-    : "Login panna progress vera phone layum varum.";
+    ? `Logged in as ${acc.email} — your progress is linked to your account.`
+    : "Log in to keep your progress on any phone.";
   $("account-form").hidden = !!acc;
   $("auth-logout").hidden = !acc;
   $("auth-delete").hidden = !acc;
 }
 async function authAction(kind) {
   const email = $("auth-email").value.trim(), password = $("auth-password").value;
-  if (!email || !password) { alert("Email + password podunga"); return; }
+  if (!email || !password) { alert("Enter email + password"); return; }
   try {
     const r = await api(`/api/auth/${kind}`, { method: "POST", body: JSON.stringify({
       email, password, display_name: store.profile?.name || "", learner_id: store.learnerId }) });
     store.token = r.token; store.account = r.user;
     if (r.learner) { store.learnerId = r.learner.id; store.profile = r.learner; }
     renderAccount(); loadDashboard(); loadChatHistory();
-    alert(kind === "register" ? "Account ready! Progress link aayiduchu ✅" : "Vanakkam! Login aayiduchu ✅");
+    alert(kind === "register" ? "Account ready! Progress linked ✅" : "Welcome back! Logged in ✅");
   } catch (e) { alert(e.message); }
 }
 $("auth-login").addEventListener("click", () => authAction("login"));
@@ -342,7 +341,7 @@ async function loadChatHistory() {
   try {
     const data = await api(`/api/conversations?learner_id=${store.learnerId || ""}`);
     if (!data.conversations.length) return;
-    $("chat-history-bar").innerHTML = `<button class="secondary" id="btn-history">🕘 Pazhaya chat (${data.conversations.length})</button>`;
+    $("chat-history-bar").innerHTML = `<button class="secondary" id="btn-history">🕘 Previous chats (${data.conversations.length})</button>`;
     $("btn-history").addEventListener("click", async () => {
       const conv = await api(`/api/conversations/${data.conversations[0].id}?learner_id=${store.learnerId || ""}`);
       window._conversationId = conv.id;
@@ -359,11 +358,11 @@ renderAccount(); loadChatHistory();
 // ---------- Release 2: voice-ask + Mermaid + practice question ----------
 $("chat-mic").addEventListener("click", () => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { alert("Indha browser la voice-ask illa. Keyboard mic (🎤) use panni pesunga, text varum."); return; }
+  if (!SR) { alert("Voice ask is not available in this browser. Use the keyboard mic (🎤) instead."); return; }
   const rec = new SR();
   rec.lang = store.profile?.language === "tamil" ? "ta-IN" : "en-IN";
   rec.onresult = (e) => { $("chat-input").value = e.results[0][0].transcript; sendChat(); };
-  rec.onerror = () => alert("Voice puriyala, marubadiyum try pannunga illa type pannunga.");
+  rec.onerror = () => alert("Could not hear that — please try again or type.");
   rec.start();
 });
 async function renderMermaid() {
@@ -382,7 +381,7 @@ async function renderMermaid() {
 }
 window.practiceQuestion = async function (concept) {
   const box = $("practice-box");
-  if (!store.learnerId) { box.innerHTML = "<p>First onboarding pannunga.</p>"; return; }
+  if (!store.learnerId) { box.innerHTML = "<p>Please finish onboarding first.</p>"; return; }
   const q = await api("/api/assessments/generate", { method: "POST",
     body: JSON.stringify({ learner_id: store.learnerId, concept }) });
   box.innerHTML = `<p><strong>${esc(q.question)}</strong></p>` + q.options.map((o, i) =>
@@ -391,33 +390,63 @@ window.practiceQuestion = async function (concept) {
     const r = await api("/api/assessments/submit", { method: "POST", body: JSON.stringify({
       learner_id: store.learnerId, question_id: q.question_id,
       selected: Number(b.dataset.i), order: q.order }) });
-    box.innerHTML = `<div class="feedback ${r.correct ? "good" : "bad"}">${r.correct ? "✅ Correct! +5 XP" : "❌ Paravaala, kathukalam"} — ${esc(r.explain_tanglish)} Mastery ${r.mastery.mastery_percent}%</div>
-      <button class="secondary" onclick="practiceQuestion('${concept}')">Adutha kelvi →</button>`;
+    box.innerHTML = `<div class="feedback ${r.correct ? "good" : "bad"}">${r.correct ? "✅ Correct! +5 XP" : "❌ Not quite — let's learn"} — ${esc(r.explain_tanglish)} Mastery ${r.mastery.mastery_percent}%</div>
+      <button class="secondary" onclick="practiceQuestion('${concept}')">Next question →</button>`;
     loadDashboard();
   }));
 };
 
 // ---------- Release 3: photo explain + Pyodide ----------
+async function ocrPhotoInBrowser(file) {
+  // Free OCR fallback (Tesseract.js CDN) — works even when the AI key is down.
+  if (!window.Tesseract) {
+    await new Promise((res, rej) => { const sc = document.createElement("script");
+      sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+      sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+  }
+  const { data } = await Tesseract.recognize(file, "eng");
+  return (data.text || "").trim();
+}
 $("photo-send").addEventListener("click", async () => {
   const file = $("photo-input").files[0];
-  if (!file) { alert("First photo select pannunga"); return; }
-  if (file.size > 4500000) { alert("Photo 4.5MB kulla veinga"); return; }
-  $("photo-result").innerHTML = "<p>Padikiren... konjam wait pannunga</p>";
+  const box = $("photo-result");
+  if (!file) { alert("Please select a photo first"); return; }
+  if (file.size > 4500000) { alert("Keep the photo under 4.5 MB"); return; }
+  box.innerHTML = "<p>Reading your photo… please wait</p>";
   const b64 = await new Promise((res) => { const r = new FileReader();
     r.onload = () => res(r.result.split(",")[1]); r.readAsDataURL(file); });
   try {
     const r = await api("/api/understand/image", { method: "POST", body: JSON.stringify({
       image_base64: b64, mime_type: file.type, learner_id: store.learnerId,
       language: store.profile?.language || "tanglish" }) });
-    $("photo-result").innerHTML = `<div class="feedback info">${esc(r.answer)}<br><small>${esc(r.label_tanglish)}</small></div>`;
-  } catch (e) { $("photo-result").innerHTML = `<div class="feedback bad">${esc(e.message)}</div>`; }
+    if (r.engine === "gemini_vision" && r.answer) {
+      box.innerHTML = `<div class="feedback info">${esc(r.answer)}<br><small>${esc(r.label_tanglish)}</small></div>`;
+      return;
+    }
+    // AI vision unavailable -> free browser OCR, then line-by-line explanation.
+    box.innerHTML = "<p>AI photo reading is not connected — reading the photo in your browser (free OCR)…</p>";
+    const text = await ocrPhotoInBrowser(file);
+    if (!text) {
+      box.innerHTML = `<div class="feedback bad">Could not read text from this photo. `
+        + `Please take a clear, straight photo with good light, or paste the code as text in the Teacher tab.</div>`;
+      return;
+    }
+    const ex = await api("/api/understand/code", { method: "POST", body: JSON.stringify({
+      code: text, learner_id: store.learnerId, language: store.profile?.language || "tanglish" }) });
+    box.innerHTML = `<p><strong>Code read from your photo</strong> (please check it matches):</p>`
+      + `<pre>${esc(text)}</pre>`
+      + `<div class="feedback ${ex.ok ? "info" : "bad"}">${esc(ex.answer)}<br><small>${esc(ex.label_tanglish || "")}</small></div>`;
+  } catch (e) {
+    box.innerHTML = `<div class="feedback bad">Photo reading failed: ${esc(e.message)}. `
+      + `Please try a clear photo, or paste the code as text in the Teacher tab.</div>`;
+  }
 });
 let pyodideReady = null;
 $("pyodide-run").addEventListener("click", async () => {
   const out = $("pyodide-out");
   try {
     if (!pyodideReady) {
-      out.textContent = "Python load aagudhu (first time mattum)...";
+      out.textContent = "Loading Python (first time only)...";
       await new Promise((res, rej) => { const sc = document.createElement("script");
         sc.src = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js";
         sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
@@ -427,7 +456,7 @@ $("pyodide-run").addEventListener("click", async () => {
     pyodideReady.setStdout({ batched: (t) => { text += t + "\n"; } });
     pyodideReady.setStderr({ batched: (t) => { text += t + "\n"; } });
     await pyodideReady.runPythonAsync($("pyodide-code").value);
-    out.textContent = text || "(output illa)";
+    out.textContent = text || "(no output)";
   } catch (e) { out.textContent = "Error: " + e.message; }
 });
 
@@ -436,16 +465,16 @@ $("pyodide-run").addEventListener("click", async () => {
 let buildProject = null, buildFile = null, monacoEditor = null;
 async function loadBuildProjects() {
   const box = $("build-projects");
-  if (!store.learnerId) { box.innerHTML = "<p class='muted'>First onboarding pannunga.</p>"; return; }
-  box.innerHTML = "<p class='muted'>Load aagudhu…</p>";
+  if (!store.learnerId) { box.innerHTML = "<p class='muted'>Please finish onboarding first.</p>"; return; }
+  box.innerHTML = "<p class='muted'>Loading…</p>";
   try {
     const data = await api(`/api/build/projects?learner_id=${store.learnerId}`);
     box.innerHTML = data.projects.length ? data.projects.map((p) =>
       `<button class="lesson-item" onclick="openBuildProject('${p.id}')">
         <span>📁 ${esc(p.name)}<small>${p.file_count} files</small></span><span class="badge playable">Open</span>
       </button>`).join("")
-      : "<p class='muted'>Innum project illa. AI kitta sollunga illa pudhusu create pannunga 👆</p>";
-  } catch (e) { box.innerHTML = `<p class='muted'>Load aagala: ${esc(e.message)}</p>`; }
+      : "<p class='muted'>No projects yet. Ask the AI to build one, or create your own 👆</p>";
+  } catch (e) { box.innerHTML = `<p class='muted'>Could not load: ${esc(e.message)}</p>`; }
 }
 window.openBuildProject = async function (id) {
   const p = await api(`/api/build/projects/${id}?learner_id=${store.learnerId}`);
@@ -482,22 +511,22 @@ async function showBuildFile() {
         { value: content, language: "python", theme: "vs-dark", minimap: { enabled: false },
           fontSize: 14, automaticLayout: true, wordWrap: "on" });
       return;
-    } catch { window._monacoFailed = true; $("build-status").textContent = "Monaco load aagala — simple editor use pannunga."; }
+    } catch { window._monacoFailed = true; $("build-status").textContent = "Monaco could not load — using the simple editor."; }
   }
   if (monacoEditor) monacoEditor.setValue(content);
 }
 $("build-save").addEventListener("click", async () => {
   if (!buildProject || !buildFile) return;
   saveEditorToMemory();
-  $("build-status").textContent = "Save aagudhu…";
+  $("build-status").textContent = "Saving…";
   try {
     buildProject = await api(`/api/build/projects/${buildProject.id}/files`,
       { method: "PUT", body: JSON.stringify({ learner_id: store.learnerId, path: buildFile, content: editorValue() }) });
-    $("build-status").textContent = "✅ Save aayiduchu";
-  } catch (e) { $("build-status").textContent = "Save aagala: " + e.message; }
+    $("build-status").textContent = "✅ Saved";
+  } catch (e) { $("build-status").textContent = "Save failed: " + e.message; }
 });
 $("build-run").addEventListener("click", async () => {
-  const out = $("build-out"); out.textContent = "Python load/run aagudhu…";
+  const out = $("build-out"); out.textContent = "Loading / running Python…";
   try {
     if (!pyodideReady) {
       await new Promise((res, rej) => { const sc = document.createElement("script");
@@ -508,17 +537,17 @@ $("build-run").addEventListener("click", async () => {
     let text = "";
     pyodideReady.setStdout({ batched: (t) => { text += t + "\n"; } });
     pyodideReady.setStderr({ batched: (t) => { text += t + "\n"; } });
-    pyodideReady.setStdin({ stdin: () => prompt("Program kelvi kekudhu — answer podunga:") || "" });
+    pyodideReady.setStdin({ stdin: () => prompt("The program is asking for input:") || "" });
     await pyodideReady.runPythonAsync(editorValue());
-    out.textContent = text || "(output illa)";
+    out.textContent = text || "(no output)";
   } catch (e) { out.textContent = "Error: " + e.message; }
 });
 $("build-add-file").addEventListener("click", async () => {
-  const path = prompt("File peru (example: helper.py)");
+  const path = prompt("File name (example: helper.py)");
   if (!path) return;
   try {
     buildProject = await api(`/api/build/projects/${buildProject.id}/files`,
-      { method: "PUT", body: JSON.stringify({ learner_id: store.learnerId, path, content: "# pudhu file\n" }) });
+      { method: "PUT", body: JSON.stringify({ learner_id: store.learnerId, path, content: "# new file\n" }) });
     buildFile = path; renderBuildFiles(); showBuildFile();
   } catch (e) { alert(e.message); }
 });
@@ -526,36 +555,36 @@ $("build-export").addEventListener("click", () => {
   window.location = `/api/build/projects/${buildProject.id}/export?learner_id=${store.learnerId}`;
 });
 $("build-delete").addEventListener("click", async () => {
-  if (!confirm(`"${buildProject.name}" project permanent-aa delete pannava?`)) return;
+  if (!confirm(`Delete project "${buildProject.name}" permanently?`)) return;
   await api(`/api/build/projects/${buildProject.id}?learner_id=${store.learnerId}`, { method: "DELETE" });
   buildProject = null; $("build-editor-card").hidden = true; loadBuildProjects();
 });
 $("new-project-btn").addEventListener("click", async () => {
   const name = $("new-project-name").value.trim();
-  if (!name) { alert("Project peru podunga"); return; }
+  if (!name) { alert("Enter a project name"); return; }
   const p = await api("/api/build/projects", { method: "POST",
     body: JSON.stringify({ learner_id: store.learnerId, name }) });
   $("new-project-name").value = ""; await loadBuildProjects(); openBuildProject(p.id);
 });
 $("ai-build-btn").addEventListener("click", async () => {
   const promptText = $("ai-build-prompt").value.trim();
-  if (promptText.length < 3) { alert("Enna build pannanum nu sollunga"); return; }
+  if (promptText.length < 3) { alert("Tell the AI what to build"); return; }
   $("ai-build-btn").disabled = true;
-  $("ai-build-status").textContent = "🤖 AI project build pannudhu… 20-40 seconds aagalam";
+  $("ai-build-status").textContent = "🤖 Building your project… this can take 20-40 seconds";
   try {
     const p = await api("/api/build/ai", { method: "POST", body: JSON.stringify({
       learner_id: store.learnerId, prompt: promptText, language: store.profile?.language || "tanglish" }) });
     $("ai-build-status").textContent = "✅ " + p.label_tanglish;
     await loadBuildProjects(); openBuildProject(p.id);
-  } catch (e) { $("ai-build-status").textContent = "Build aagala: " + e.message; }
+  } catch (e) { $("ai-build-status").textContent = "Build failed: " + e.message; }
   finally { $("ai-build-btn").disabled = false; }
 });
 
 // ---------- Account deletion (Play Store requirement) ----------
 $("auth-delete").addEventListener("click", async () => {
-  const password = prompt("Confirm panna unga password podunga. Account + ella data-vum permanent-aa delete aagum!");
+  const password = prompt("Enter your password to confirm. Your account and all data will be permanently deleted!");
   if (!password) return;
-  if (!confirm("Nijamaave delete pannava? Idha thirumba edukka mudiyaadhu.")) return;
+  if (!confirm("Really delete? This cannot be undone.")) return;
   try {
     const r = await api("/api/me", { method: "DELETE", body: JSON.stringify({ password }) });
     store.token = null; store.account = null;
@@ -581,20 +610,20 @@ async function initOtp() {
     const app = initializeApp(cfg.firebase);
     _firebaseAuth = { auth: authMod.getAuth(app), ...authMod };
     _firebaseAuth.verifier = new authMod.RecaptchaVerifier(_firebaseAuth.auth, "recaptcha-box", { size: "invisible" });
-    $("otp-status").textContent = "Mobile number podunga, OTP SMS varum.";
-  } catch { $("otp-status").textContent = "OTP load aagala — email login use pannunga."; }
+    $("otp-status").textContent = "Enter your mobile number to get an OTP SMS.";
+  } catch { $("otp-status").textContent = "OTP could not load — please use email login."; }
 }
 $("auth-otp-send").addEventListener("click", async () => {
-  if (!_firebaseAuth) { alert("OTP setup pending — email login use pannunga."); return; }
+  if (!_firebaseAuth) { alert("OTP setup is pending — please use email login."); return; }
   let phone = $("auth-phone").value.trim().replace(/\s+/g, "");
   if (/^\d{10}$/.test(phone)) phone = "+91" + phone;
-  if (!/^\+\d{10,15}$/.test(phone)) { alert("Mobile number +91 oda podunga"); return; }
+  if (!/^\+\d{10,15}$/.test(phone)) { alert("Enter your mobile number with +91"); return; }
   $("auth-otp-send").disabled = true;
   try {
     _confirmation = await _firebaseAuth.signInWithPhoneNumber(_firebaseAuth.auth, phone, _firebaseAuth.verifier);
     $("otp-code-row").hidden = false; $("auth-otp-verify").hidden = false;
-    $("otp-status").textContent = "OTP SMS anuppiyachu 📩 Code podunga.";
-  } catch (e) { $("otp-status").textContent = "OTP anuppa mudiyala: " + e.message; }
+    $("otp-status").textContent = "OTP SMS sent 📩 Enter the code.";
+  } catch (e) { $("otp-status").textContent = "Could not send OTP: " + e.message; }
   finally { $("auth-otp-send").disabled = false; }
 });
 $("auth-otp-verify").addEventListener("click", async () => {
@@ -607,8 +636,8 @@ $("auth-otp-verify").addEventListener("click", async () => {
     store.token = r.token; store.account = r.user;
     if (r.learner) { store.learnerId = r.learner.id; store.profile = r.learner; }
     renderAccount(); loadDashboard(); loadChatHistory();
-    alert("Vanakkam! Mobile OTP login aayiduchu ✅");
-  } catch (e) { alert("OTP thappu illa expire aayiduchu. Marubadiyum try pannunga."); }
+    alert("Welcome! Logged in with mobile OTP ✅");
+  } catch (e) { alert("OTP is wrong or expired. Please try again."); }
 });
 initOtp();
 
@@ -627,7 +656,7 @@ window.openSim = function (id) {
   const s = window._sims.find((x) => x.id === id);
   $("sim-box").innerHTML = `<p>${esc(s.brief_tanglish)}</p>
     <textarea id="sim-code" rows="6" spellcheck="false">${esc(s.starter_code)}</textarea>
-    <button class="primary" id="sim-submit">Submit pannunga</button><div id="sim-result"></div>`;
+    <button class="primary" id="sim-submit">Submit</button><div id="sim-result"></div>`;
   $("sim-submit").addEventListener("click", async () => {
     const r = await api(`/api/simulations/${id}/submit`, { method: "POST",
       body: JSON.stringify({ learner_id: store.learnerId, code: $("sim-code").value }) });
