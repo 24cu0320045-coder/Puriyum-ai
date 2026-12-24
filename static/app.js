@@ -148,7 +148,9 @@ window.openLesson = async function (slug) {
         lesson.common_mistakes.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : ""}
       <button class="secondary" id="btn-voice">🔊 Voice la kelunga</button>
       <button class="secondary" id="btn-puriyala">😕 Puriyala — vera maadhiri sollunga</button>
-      <div id="puriyala-box"></div>
+      <button class="secondary" onclick="practiceQuestion('${lesson.concept}')">❓ Practice kelvi</button>
+      <div id="puriyala-box"></div><div id="practice-box"></div>
+      <div class="mermaid">flowchart LR\n  A[Concept puriyunga] --> B[Example paarunga] --> C[Neenga try pannunga] --> D{Puriyudha?}\n  D -- Illa --> E[Puriyala: vera style] --> B\n  D -- Aama --> F[Adutha lesson]</div>
     </div>
     ${lesson.exercise ? `
     <div class="card">
@@ -181,7 +183,7 @@ window.openLesson = async function (slug) {
     });
     $("btn-check").addEventListener("click", checkExercise);
   }
-  window.scrollTo(0, 0);
+  window.scrollTo(0, 0); renderMermaid();
 };
 window.backToLessons = function () {
   $("lesson-detail").hidden = true; $("lesson-list").hidden = false;
@@ -348,3 +350,73 @@ async function loadChatHistory() {
   } catch { /* offline */ }
 }
 renderAccount(); loadChatHistory();
+
+// ---------- Release 2: voice-ask + Mermaid + practice question ----------
+$("chat-mic").addEventListener("click", () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { alert("Indha browser la voice-ask illa. Keyboard mic (🎤) use panni pesunga, text varum."); return; }
+  const rec = new SR();
+  rec.lang = store.profile?.language === "tamil" ? "ta-IN" : "en-IN";
+  rec.onresult = (e) => { $("chat-input").value = e.results[0][0].transcript; sendChat(); };
+  rec.onerror = () => alert("Voice puriyala, marubadiyum try pannunga illa type pannunga.");
+  rec.start();
+});
+if (window.mermaid) mermaid.initialize({ startOnLoad: false, theme: "default" });
+async function renderMermaid() {
+  if (!window.mermaid) return;
+  for (const el of document.querySelectorAll(".mermaid:not([data-done])")) {
+    el.dataset.done = "1";
+    try { const { svg } = await mermaid.render("mm" + Math.random().toString(36).slice(2), el.textContent); el.innerHTML = svg; }
+    catch { /* diagram fail na text apdiye irukkum */ }
+  }
+}
+window.practiceQuestion = async function (concept) {
+  const box = $("practice-box");
+  if (!store.learnerId) { box.innerHTML = "<p>First onboarding pannunga.</p>"; return; }
+  const q = await api("/api/assessments/generate", { method: "POST",
+    body: JSON.stringify({ learner_id: store.learnerId, concept }) });
+  box.innerHTML = `<p><strong>${esc(q.question)}</strong></p>` + q.options.map((o, i) =>
+    `<button class="q-option" data-i="${i}">${esc(o)}</button>`).join("");
+  box.querySelectorAll(".q-option").forEach((b) => b.addEventListener("click", async () => {
+    const r = await api("/api/assessments/submit", { method: "POST", body: JSON.stringify({
+      learner_id: store.learnerId, question_id: q.question_id,
+      selected: Number(b.dataset.i), order: q.order }) });
+    box.innerHTML = `<div class="feedback ${r.correct ? "good" : "bad"}">${r.correct ? "✅ Correct! +5 XP" : "❌ Paravaala, kathukalam"} — ${esc(r.explain_tanglish)} Mastery ${r.mastery.mastery_percent}%</div>
+      <button class="secondary" onclick="practiceQuestion('${concept}')">Adutha kelvi →</button>`;
+    loadDashboard();
+  }));
+};
+
+// ---------- Release 3: photo explain + Pyodide ----------
+$("photo-send").addEventListener("click", async () => {
+  const file = $("photo-input").files[0];
+  if (!file) { alert("First photo select pannunga"); return; }
+  if (file.size > 4500000) { alert("Photo 4.5MB kulla veinga"); return; }
+  $("photo-result").innerHTML = "<p>Padikiren... konjam wait pannunga</p>";
+  const b64 = await new Promise((res) => { const r = new FileReader();
+    r.onload = () => res(r.result.split(",")[1]); r.readAsDataURL(file); });
+  try {
+    const r = await api("/api/understand/image", { method: "POST", body: JSON.stringify({
+      image_base64: b64, mime_type: file.type, learner_id: store.learnerId,
+      language: store.profile?.language || "tanglish" }) });
+    $("photo-result").innerHTML = `<div class="feedback info">${esc(r.answer)}<br><small>${esc(r.label_tanglish)}</small></div>`;
+  } catch (e) { $("photo-result").innerHTML = `<div class="feedback bad">${esc(e.message)}</div>`; }
+});
+let pyodideReady = null;
+$("pyodide-run").addEventListener("click", async () => {
+  const out = $("pyodide-out");
+  try {
+    if (!pyodideReady) {
+      out.textContent = "Python load aagudhu (first time mattum)...";
+      await new Promise((res, rej) => { const sc = document.createElement("script");
+        sc.src = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js";
+        sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+      pyodideReady = await loadPyodide();
+    }
+    let text = "";
+    pyodideReady.setStdout({ batched: (t) => { text += t + "\n"; } });
+    pyodideReady.setStderr({ batched: (t) => { text += t + "\n"; } });
+    await pyodideReady.runPythonAsync($("pyodide-code").value);
+    out.textContent = text || "(output illa)";
+  } catch (e) { out.textContent = "Error: " + e.message; }
+});
