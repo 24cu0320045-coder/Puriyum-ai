@@ -47,3 +47,17 @@ class TutorChat(BaseModel):
     language: Literal["tanglish", "tamil", "english"] = "tanglish"
     learner_id: str | None = Field(default=None, max_length=36)
     history: list[dict] = Field(default_factory=list, max_length=10)
+    conversation_id: str | None = Field(default=None, max_length=36)
+
+
+class AuthRegister(BaseModel):
+    email: str = Field(min_length=5, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str = Field(min_length=8, max_length=128)
+    display_name: str = Field(default="", max_length=120)
+    learner_id: str | None = Field(default=None, max_length=36)
+
+
+class AuthLogin(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+    learner_id: str | None = Field(default=None, max_length=36)
