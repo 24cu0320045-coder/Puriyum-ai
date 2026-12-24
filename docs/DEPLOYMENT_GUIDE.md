@@ -143,3 +143,13 @@ Render free Postgres expires ~30 days from 24 Dec 2026. Steps:
 2. Render dashboard → puriyum-ai → Environment → set `DATABASE_URL` to Neon string (keep old value noted for rollback) → Save (auto-redeploy).
 3. Verify https://puriyum-ai.onrender.com/api/health and login. Note: old data does not auto-copy — do this before real students accumulate, or ask Muse for pg_dump/restore help.
 Alembic note: current migrations are additive create_all + column checks in app/database.py; adopt Alembic when schema changes become non-additive.
+
+## Mobile OTP — Firebase Phone Auth setup (Mohamed, free, ~5 min)
+1. https://console.firebase.google.com -> Add project -> name `friendly-python` (Analytics off ok)
+2. Build -> Authentication -> Get started -> Sign-in method -> **Phone** -> Enable -> Save
+3. Project settings (gear) -> Your apps -> Web app `</>` -> register `friendly-python-web` -> copy config values
+4. Authentication -> Settings -> Authorized domains -> Add `puriyum-ai.onrender.com`
+5. Render dashboard -> puriyum-ai -> Environment -> add:
+   FIREBASE_API_KEY, FIREBASE_AUTH_DOMAIN, FIREBASE_PROJECT_ID, FIREBASE_APP_ID (config la irundhu)
+6. Save -> auto redeploy. App More tab la OTP box active aagum. Test: unga number -> OTP SMS.
+Free quota: Firebase phone auth free tier limited SMS/day; adhigam aana Blaze plan venum (paid — approval first).
