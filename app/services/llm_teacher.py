@@ -13,7 +13,7 @@ from ..config import settings
 from .curriculum import ANALOGIES
 
 SYSTEM_PROMPT = (
-    "You are Puriyum AI, a patient coding teacher for absolute beginners. "
+    "You are Friendly Python, a patient coding teacher for absolute beginners. "
     "Teach ONE concept at a time. Start with a simple real-life analogy, then the "
     "concept name with simple meaning, then a tiny code example explained line by line, "
     "then one small try-it exercise, then a one-line summary. Never judge basic questions. "
@@ -26,6 +26,8 @@ LANGUAGE_INSTRUCTIONS = {
     "tamil": "Reply mostly in Tamil script with simple English technical words explained.",
     "english": "Reply in very simple English, short sentences.",
 }
+
+LAST_PROVIDER_ERROR = ""
 
 LOCAL_ANSWERS = {
     "loop": "Loop na ore velaya pala time seiyuradhu. Example: for i in range(3): print(\"Vanakkam\") "
@@ -53,6 +55,7 @@ def provider_status() -> dict:
     return {"active_engine": active,
             "gemini_key_present": bool(settings.gemini_api_key),
             "openai_key_present": bool(settings.openai_api_key),
+            "last_provider_error": LAST_PROVIDER_ERROR,
             "note": "Key irundha real AI Teacher; illana offline tutor (label oda)."}
 
 
@@ -61,7 +64,7 @@ def _offline_answer(message: str, interest: str) -> dict:
     for keyword, template in LOCAL_ANSWERS.items():
         if keyword in text:
             analogy = ANALOGIES.get(keyword, {}).get(interest, "")
-            return {"answer": template.format(analogy=analogy).strip(),
+            return {"answer": template.replace("{analogy}", analogy).strip(),
                     "engine": "offline_tutor", "matched_concept": keyword,
                     "label_tanglish": "Offline tutor answer (AI key connect pannala)."}
     return {"answer": "Indha kelvi enakku offline la theriyaadhu — poi solla maaten. "
@@ -80,19 +83,35 @@ def _post_json(url: str, payload: dict, headers: dict) -> dict:
         return json.loads(resp.read().decode("utf-8"))
 
 
+GEMINI_MODELS = []
+for _m in [settings.gemini_model, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"]:
+    if _m and _m not in GEMINI_MODELS:
+        GEMINI_MODELS.append(_m)
+def _gemini_generate(payload: dict) -> str:
+    """Model fallback: oru model quota/404 aana adutha free model try pannum."""
+    global LAST_PROVIDER_ERROR
+    last = None
+    for model in GEMINI_MODELS:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        try:
+            data = _post_json(url, payload, {"x-goog-api-key": settings.gemini_api_key})
+            return data["candidates"][0]["content"]["parts"][0]["text"]
+        except Exception as exc:  # HTTPError code record (key illa)
+            code = getattr(exc, "code", type(exc).__name__)
+            LAST_PROVIDER_ERROR = f"gemini {model}: {code}"
+            last = exc
+    raise last or RuntimeError("gemini unavailable")
+
+
 def _gemini_answer(message: str, system: str, history: list[dict]) -> str:
     contents = []
     for turn in history[-6:]:
         role = "model" if turn.get("role") == "assistant" else "user"
         contents.append({"role": role, "parts": [{"text": str(turn.get("text", ""))[:2000]}]})
     contents.append({"role": "user", "parts": [{"text": message}]})
-    url = (f"https://generativelanguage.googleapis.com/v1beta/models/"
-           f"{settings.gemini_model}:generateContent")
-    data = _post_json(url, {"systemInstruction": {"parts": [{"text": system}]},
+    return _gemini_generate({"systemInstruction": {"parts": [{"text": system}]},
                             "contents": contents,
-                            "generationConfig": {"temperature": 0.6, "maxOutputTokens": 800}},
-                      {"x-goog-api-key": settings.gemini_api_key})
-    return data["candidates"][0]["content"]["parts"][0]["text"]
+                            "generationConfig": {"temperature": 0.6, "maxOutputTokens": 800}})
 
 
 def _openai_answer(message: str, system: str, history: list[dict]) -> str:
@@ -180,18 +199,55 @@ def vision_answer(image_base64: str, mime_type: str, question: str, language: st
     prompt = (question + " Photo la irukkura code/error first exact-aa ezhudhunge, "
               "uncertain character irundha 'confirm pannunga' nu sollunga, invent pannaadhinga. "
               "Apram line by line explain pannunga, oru practice kelvi kudunga.")
-    url = (f"https://generativelanguage.googleapis.com/v1beta/models/"
-           f"{settings.gemini_model}:generateContent")
     try:
-        data = _post_json(url, {"systemInstruction": {"parts": [{"text": system}]},
+        text = _gemini_generate({"systemInstruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": [
                 {"inline_data": {"mime_type": mime_type, "data": image_base64}},
                 {"text": prompt}]}],
-            "generationConfig": {"temperature": 0.4, "maxOutputTokens": 1000}},
-            {"x-goog-api-key": settings.gemini_api_key})
-        return {"answer": data["candidates"][0]["content"]["parts"][0]["text"],
+            "generationConfig": {"temperature": 0.4, "maxOutputTokens": 1000}})
+        return {"answer": text,
                 "engine": "gemini_vision", "label_tanglish": "AI Vision (Gemini) answer."}
     except Exception:
         return {"answer": "Photo ippo padikka mudiyala. Clear photo try pannunga, "
                           "illa code text paste pannunga.",
                 "engine": "offline_tutor", "label_tanglish": "Vision fail — honest fallback."}
+
+
+def ai_build_project(prompt: str, language: str = "tanglish") -> dict:
+    """Build Studio: description -> multi-file Python project (validated JSON).
+    AI fail/illa na honest labelled offline template."""
+    system = ("You generate small beginner Python projects. Reply ONLY valid JSON: "
+              '{"name": str, "description": str, "files": [{"path": "main.py", "content": str}], '
+              '"readme": str}. Max 5 files, .py/.md/.txt only, no imports beyond stdlib, '
+              "code must run with python main.py, comments simple. "
+              + LANGUAGE_INSTRUCTIONS.get(language, LANGUAGE_INSTRUCTIONS["tanglish"]))
+    if settings.gemini_api_key:
+        try:
+            text = _gemini_generate({"systemInstruction": {"parts": [{"text": system}]},
+                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "generationConfig": {"temperature": 0.5, "maxOutputTokens": 3000,
+                                     "responseMimeType": "application/json"}})
+            data = json.loads(text)
+            files = []
+            for f in data.get("files", [])[:5]:
+                path = str(f.get("path", "")).strip().lstrip("/")
+                if ".." in path or not path.endswith((".py", ".md", ".txt")):
+                    continue
+                files.append({"path": path[:120], "content": str(f.get("content", ""))[:20000]})
+            if files:
+                return {"name": str(data.get("name", "AI Project"))[:120],
+                        "description": str(data.get("description", ""))[:500],
+                        "files": files, "readme": str(data.get("readme", ""))[:5000],
+                        "engine": "gemini", "label_tanglish": "AI (Gemini) build pannichu."}
+        except Exception:
+            pass
+    safe = prompt.strip()[:80] or "My App"
+    return {"name": "Starter: " + safe, "description": prompt[:500],
+            "files": [{"path": "main.py", "content":
+                       f'# {safe}\n# Offline template — AI connect aana full project varum.\n\n'
+                       'def main():\n    print("Vanakkam! Idhu unga project start.")\n'
+                       '    name = input("Unga peru enna? ")\n    print("Hello", name)\n\n'
+                       'if __name__ == "__main__":\n    main()\n'}],
+            "readme": f"# {safe}\n\nRun: `python main.py`\n\nOffline template (AI connect aagala).\n",
+            "engine": "offline_template",
+            "label_tanglish": "AI ippo connect aagala — offline starter template kuduthirukken."}
