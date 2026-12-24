@@ -15,16 +15,18 @@ from sqlalchemy.orm import Session
 
 from .config import settings
 from .database import get_db, init_db
-from .models import AgentActivity, Attempt, ConceptMastery, Conversation, Learner, Message, QuestionExposure, User
+from .models import (AgentActivity, Attempt, BuildFile, BuildProject, ConceptMastery,
+                     Conversation, Learner, Message, QuestionExposure, User)
 from .schemas import (AuthLogin, AuthRegister, CodeFeedback, DiagnosticSubmit, ExerciseCheck,
-                      AssessmentGenerate, AssessmentSubmit, LearnerCreate, UnderstandCode, UnderstandImage, MasteryUpdate, PuriyalaRequest, TutorChat)
+                      AssessmentGenerate, AssessmentSubmit, LearnerCreate, UnderstandCode, UnderstandImage, MasteryUpdate, PuriyalaRequest, TutorChat,
+                      AccountDelete, AIBuild, FileUpsert, PhoneAuth, ProjectCreate, ProjectRename)
 from .services import agents as agent_svc
 from .services.bkt import P_PRIOR, bkt_update, difficulty_for, revision_due
 from .services.curriculum import (ANALOGIES, DIAGNOSTIC, INTERVIEW_QUESTIONS, LESSONS,
                                   PROJECTS, ROADMAP, puriyala_explanation)
 from .services.interpreter import line_feedback, run_code
 from .services.auth import create_token, decode_token, hash_password, verify_password
-from .services.llm_teacher import provider_status, tutor_answer, vision_answer
+from .services.llm_teacher import ai_build_project, provider_status, tutor_answer, vision_answer
 from .services.questions import QUESTIONS, pick_question
 
 STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
@@ -43,8 +45,10 @@ if settings.sentry_dsn:  # optional; DSN illana no-op
     except ImportError:
         pass
 
+from fastapi.middleware.gzip import GZipMiddleware
 app = FastAPI(title=settings.app_name, version=settings.version, lifespan=lifespan,
               description="Adaptive multilingual AI coding tutor — standalone PWA + API")
+app.add_middleware(GZipMiddleware, minimum_size=800)
 # CORS: same-origin PWA mattum — CORSMiddleware add pannala, adhu dhaan locked default.
 
 
@@ -55,6 +59,10 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "same-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=()"
+    if request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "public, max-age=86400"
+    elif request.url.path in ("/", "/sw.js", "/manifest.json"):
+        response.headers["Cache-Control"] = "no-cache"
     if request.url.scheme == "https":
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
@@ -135,12 +143,14 @@ def system_status():
             "Release 3: photo/code understanding (Gemini Vision, free OCR alternative)",
             "Release 3: Pyodide in-browser real Python (free Docker-sandbox alternative)",
             "Renamed: Friendly Python (formerly Puriyum AI)",
+            "Release 4: Build Studio (Monaco editor, projects/files, AI build, ZIP export)",
+            "Play Store prep: privacy/terms pages, account+data deletion",
         ],
         "outline_lessons": outline,
         "roadmap_not_yet": [
             "Outline lessons ku full exercises", "Docker sandbox full Python",
             "RAG notes, screenshot doctor, Neo4j knowledge graph (space version la irukku)",
-            "Payments", "Docker sandbox / Build Mode / Professional Mode (blueprint roadmap)",
+            "Payments", "Professional Mode simulator (blueprint roadmap)", "Play Store publish (Play Console account + closed testing pending)",
         ],
         "llm": provider_status(),
     }
@@ -582,8 +592,13 @@ def assessment_submit(payload: AssessmentSubmit, db: Session = Depends(get_db)):
     if correct:
         learner.xp += 5
         db.commit()
+    import math as _math
+    p = min(max(mastery["p_known"], 0.02), 0.98)
+    theta = round(_math.log(p / (1 - p)), 2)  # IRT ability estimate (logit)
     return {"correct": correct, "explain_tanglish": question["explain_tanglish"],
-            "mastery": mastery, "xp": learner.xp}
+            "mastery": mastery, "xp": learner.xp,
+            "irt": {"ability_theta": theta, "difficulty": question["difficulty"],
+                    "note": "Theta adhigam na ability adhigam; difficulty mastery vachu adapt aagum."}}
 
 
 # ---------------- Release 3: Visual understanding ----------------
@@ -626,3 +641,236 @@ def understand_code(payload: UnderstandCode, db: Session = Depends(get_db)):
     result["ok"] = True
     result["structure"] = structure
     return result
+
+
+# ---------------- Release 4: Build Studio ----------------
+def _project_owned(db: Session, project_id: str, learner_id: str) -> BuildProject:
+    learner = _learner_or_404(db, learner_id)
+    project = db.query(BuildProject).filter_by(public_id=project_id).first()
+    if not project:
+        raise HTTPException(404, "Project illa.")
+    if project.learner_id != learner.id:
+        raise HTTPException(403, "Indha project unga account ku illa.")
+    return project
+
+
+def _project_public(db: Session, project: BuildProject, with_files=False) -> dict:
+    files = db.query(BuildFile).filter_by(project_id=project.id).order_by(BuildFile.path).all()
+    data = {"id": project.public_id, "name": project.name, "description": project.description,
+            "file_count": len(files),
+            "updated_at": project.updated_at.isoformat() if project.updated_at else None}
+    if with_files:
+        data["files"] = [{"path": f.path, "content": f.content} for f in files]
+    return data
+
+
+@app.get("/api/build/projects")
+def build_list(learner_id: str, db: Session = Depends(get_db)):
+    learner = _learner_or_404(db, learner_id)
+    rows = (db.query(BuildProject).filter_by(learner_id=learner.id)
+            .order_by(BuildProject.updated_at.desc()).all())
+    return {"projects": [_project_public(db, r) for r in rows]}
+
+
+@app.post("/api/build/projects", status_code=201)
+def build_create(payload: ProjectCreate, db: Session = Depends(get_db)):
+    learner = _learner_or_404(db, payload.learner_id)
+    project = BuildProject(learner_id=learner.id, name=payload.name.strip(),
+                           description=payload.description.strip())
+    db.add(project); db.flush()
+    db.add(BuildFile(project_id=project.id, path="main.py",
+                     content='# Unga project inga start pannunga\nprint("Vanakkam!")\n'))
+    db.add(BuildFile(project_id=project.id, path="README.md",
+                     content=f"# {payload.name.strip()}\n\nRun: `python main.py`\n"))
+    db.commit(); db.refresh(project)
+    agent_svc.log_activity(db, learner.id, "Developer Agent", "project_create", project.name)
+    return _project_public(db, project, with_files=True)
+
+
+@app.get("/api/build/projects/{project_id}")
+def build_get(project_id: str, learner_id: str, db: Session = Depends(get_db)):
+    return _project_public(db, _project_owned(db, project_id, learner_id), with_files=True)
+
+
+@app.put("/api/build/projects/{project_id}")
+def build_rename(project_id: str, payload: ProjectRename, db: Session = Depends(get_db)):
+    project = _project_owned(db, project_id, payload.learner_id)
+    project.name = payload.name.strip(); project.description = payload.description.strip()
+    project.updated_at = datetime.now(timezone.utc); db.commit()
+    return _project_public(db, project, with_files=True)
+
+
+@app.delete("/api/build/projects/{project_id}")
+def build_delete(project_id: str, learner_id: str, db: Session = Depends(get_db)):
+    project = _project_owned(db, project_id, learner_id)
+    db.query(BuildFile).filter_by(project_id=project.id).delete()
+    db.delete(project); db.commit()
+    return {"ok": True, "note_tanglish": "Project delete aayiduchu."}
+
+
+@app.put("/api/build/projects/{project_id}/files")
+def build_file_upsert(project_id: str, payload: FileUpsert, db: Session = Depends(get_db)):
+    project = _project_owned(db, project_id, payload.learner_id)
+    path = payload.path.strip().lstrip("/")
+    if ".." in path or not path.endswith((".py", ".md", ".txt", ".json", ".csv")):
+        raise HTTPException(422, "File peru .py/.md/.txt/.json/.csv la mudiyanum, .. use pannaadhinga.")
+    row = db.query(BuildFile).filter_by(project_id=project.id, path=path).first()
+    if row:
+        row.content = payload.content; row.updated_at = datetime.now(timezone.utc)
+    else:
+        if db.query(BuildFile).filter_by(project_id=project.id).count() >= 30:
+            raise HTTPException(400, "Oru project la max 30 files.")
+        db.add(BuildFile(project_id=project.id, path=path, content=payload.content))
+    project.updated_at = datetime.now(timezone.utc); db.commit()
+    return _project_public(db, project, with_files=True)
+
+
+@app.delete("/api/build/projects/{project_id}/files")
+def build_file_delete(project_id: str, learner_id: str, path: str, db: Session = Depends(get_db)):
+    project = _project_owned(db, project_id, learner_id)
+    row = db.query(BuildFile).filter_by(project_id=project.id, path=path).first()
+    if not row:
+        raise HTTPException(404, "File illa.")
+    db.delete(row); db.commit()
+    return _project_public(db, project, with_files=True)
+
+
+@app.get("/api/build/projects/{project_id}/export")
+def build_export(project_id: str, learner_id: str, db: Session = Depends(get_db)):
+    import io as _io, zipfile as _zip
+    from fastapi.responses import Response as _Response
+    project = _project_owned(db, project_id, learner_id)
+    files = db.query(BuildFile).filter_by(project_id=project.id).all()
+    buf = _io.BytesIO()
+    with _zip.ZipFile(buf, "w", _zip.ZIP_DEFLATED) as z:
+        for f in files:
+            z.writestr(f.path, f.content)
+        if not any(f.path == "README.md" for f in files):
+            z.writestr("README.md", f"# {project.name}\n\n{project.description}\n\nRun: `python main.py`\n")
+    safe = "".join(c if c.isalnum() or c in "-_" else "-" for c in project.name)[:60] or "project"
+    return _Response(buf.getvalue(), media_type="application/zip",
+                     headers={"Content-Disposition": f'attachment; filename="{safe}.zip"'})
+
+
+@app.post("/api/build/ai", status_code=201)
+def build_ai(payload: AIBuild, db: Session = Depends(get_db)):
+    learner = _learner_or_404(db, payload.learner_id)
+    result = ai_build_project(payload.prompt, payload.language)
+    project = BuildProject(learner_id=learner.id, name=result["name"],
+                           description=result["description"])
+    db.add(project); db.flush()
+    for f in result["files"]:
+        db.add(BuildFile(project_id=project.id, path=f["path"], content=f["content"]))
+    if result.get("readme") and not any(f["path"] == "README.md" for f in result["files"]):
+        db.add(BuildFile(project_id=project.id, path="README.md", content=result["readme"]))
+    db.commit(); db.refresh(project)
+    agent_svc.log_activity(db, learner.id, "Developer Agent", "ai_build",
+                           f"{project.name} engine={result['engine']}")
+    data = _project_public(db, project, with_files=True)
+    data["engine"] = result["engine"]; data["label_tanglish"] = result["label_tanglish"]
+    return data
+
+
+# ---------------- Play Store prep: privacy / terms / deletion ----------------
+_LEGAL = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title} — Friendly Python</title>
+<style>body{{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;line-height:1.6;color:#123}}</style>
+</head><body><h1>{title}</h1><p><em>Friendly Python (formerly Puriyum AI) · Last updated: 25 December 2026</em></p>
+{body}<p><a href="/">← Back to app</a></p></body></html>"""
+
+
+@app.get("/privacy", include_in_schema=False)
+def privacy():
+    from fastapi.responses import HTMLResponse
+    body = """<h2>What we collect</h2><ul>
+<li><strong>Account (optional):</strong> email address and a securely hashed password (never stored in plain text).</li>
+<li><strong>Learning data:</strong> name you enter, language/interest preferences, lesson progress, XP, mastery, exercise code you submit, chat messages with the AI Teacher, and projects/files you create in Build Studio.</li>
+<li><strong>Photos:</strong> if you use Code Photo Explain, the image is sent to Google Gemini for analysis and is not stored by us.</li></ul>
+<h2>How we use it</h2><p>Only to run the tutor: personalise lessons, save progress, answer questions, and improve reliability. We do not sell personal data and we show no ads.</p>
+<h2>Third parties</h2><p>Google Gemini API processes AI Teacher/chat/photo requests. Hosting is on Render; the database is PostgreSQL. Their privacy policies also apply.</p>
+<h2>Your choices</h2><p>You can use the app without an account. If you created an account, you can delete your account and all linked learning data anytime in the app: More → Account → Delete account. Deletion is permanent.</p>
+<h2>Children</h2><p>The app is for learners of all ages; children should use it with a parent/guardian's guidance.</p>
+<h2>Contact</h2><p>Developer: Mohamed Ismail P. Contact via the app developer email listed on the store page.</p>"""
+    return HTMLResponse(_LEGAL.format(title="Privacy Policy", body=body))
+
+
+@app.get("/terms", include_in_schema=False)
+def terms():
+    from fastapi.responses import HTMLResponse
+    body = """<h2>Using Friendly Python</h2><p>Friendly Python is a learning tool. AI answers can be wrong — verify important code before using it in production. Lessons and generated projects are for your learning and personal projects.</p>
+<h2>Your content</h2><p>Code and projects you create belong to you. Do not upload content you do not have rights to, or harmful/illegal content.</p>
+<h2>Accounts</h2><p>Keep your password safe. You may delete your account anytime in the app.</p>
+<h2>Availability</h2><p>The free service may pause or change features. We try to keep your progress safe but cannot guarantee uninterrupted service.</p>
+<h2>Liability</h2><p>The app is provided "as is" for education, without warranties.</p>"""
+    return HTMLResponse(_LEGAL.format(title="Terms of Service", body=body))
+
+
+@app.delete("/api/me")
+def delete_me(payload: AccountDelete, authorization: str | None = Header(default=None),
+              db: Session = Depends(get_db)):
+    """Play Store requirement: account + linked data permanent deletion."""
+    user = _current_user(db, authorization)
+    if not user:
+        raise HTTPException(401, "Login pannunga.")
+    if not verify_password(payload.password, user.password_hash):
+        raise HTTPException(401, "Password thappu. Delete pannala.")
+    learners = db.query(Learner).filter_by(user_id=user.id).all()
+    for learner in learners:
+        for project in db.query(BuildProject).filter_by(learner_id=learner.id).all():
+            db.query(BuildFile).filter_by(project_id=project.id).delete()
+            db.delete(project)
+        for conv in db.query(Conversation).filter_by(learner_id=learner.id).all():
+            db.query(Message).filter_by(conversation_id=conv.id).delete()
+            db.delete(conv)
+        db.query(ConceptMastery).filter_by(learner_id=learner.id).delete()
+        db.query(Attempt).filter_by(learner_id=learner.id).delete()
+        db.query(AgentActivity).filter_by(learner_id=learner.id).delete()
+        db.query(QuestionExposure).filter_by(learner_id=learner.id).delete()
+        db.delete(learner)
+    for conv in db.query(Conversation).filter_by(user_id=user.id).all():
+        db.query(Message).filter_by(conversation_id=conv.id).delete()
+        db.delete(conv)
+    db.delete(user); db.commit()
+    return {"ok": True, "note_tanglish": "Account + ella data-vum permanent-aa delete aayiduchu."}
+
+
+# ---------------- Mobile OTP (Firebase Phone Auth) ----------------
+@app.get("/api/config")
+def app_config():
+    from .services.firebase_auth import public_config
+    return {"firebase": public_config(),
+            "otp_note_tanglish": ("Mobile OTP ready." if public_config()["configured"]
+                                  else "Mobile OTP setup pending — email login use pannunga.")}
+
+
+@app.post("/api/auth/phone")
+def auth_phone(payload: PhoneAuth, request: Request, db: Session = Depends(get_db)):
+    from .services.firebase_auth import configured, verify_id_token
+    if not configured():
+        raise HTTPException(503, "Mobile OTP setup innum mudiyala. Email login use pannunga.")
+    _rate_limit_auth(request, "phone-otp")
+    try:
+        claims = verify_id_token(payload.id_token)
+    except Exception:
+        raise HTTPException(401, "OTP verify aagala. Marubadiyum try pannunga.")
+    phone = claims["phone_number"]
+    user = db.query(User).filter_by(phone=phone).first()
+    if not user:
+        # Phone-only account: email placeholder internal, password random unusable.
+        import secrets as _secrets
+        user = User(email=f"phone{phone.replace('+', '')}@phone.friendlypython.local",
+                    password_hash=hash_password(_secrets.token_hex(32)),
+                    display_name="", phone=phone)
+        db.add(user); db.commit(); db.refresh(user)
+    user.last_login_at = datetime.now(timezone.utc); db.commit()
+    learner = _claim_learner(db, user, payload.learner_id)
+    data = _auth_response(db, user, learner)
+    data["user"]["phone"] = phone
+    return data
+
+
+@app.get("/.well-known/assetlinks.json", include_in_schema=False)
+def assetlinks():
+    return FileResponse(STATIC_DIR / ".well-known" / "assetlinks.json",
+                        media_type="application/json")
