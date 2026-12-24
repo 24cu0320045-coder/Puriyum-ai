@@ -15,6 +15,10 @@ services:
           property: connectionString
       - key: GEMINI_API_KEY
         sync: false  # Render dashboard la neenga paste pannanum (git la poda koodadhu)
+      - key: JWT_SECRET
+        sync: false  # long random string, Render env la podunga
+      - key: SENTRY_DSN
+        sync: false  # optional
       - key: PYTHON_VERSION
         value: "3.12.7"
 databases:
