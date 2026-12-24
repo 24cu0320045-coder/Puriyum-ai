@@ -23,13 +23,13 @@ class Settings:
         os.getenv("DATABASE_URL", "sqlite:///./puriyum.db"))
     # AI Teacher keys (optional). Key illa na offline tutor, clear-aa label pannum.
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
-    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     # OpenAI-compatible fallback (OpenAI / Groq / OpenRouter ellame idhe shape).
     openai_api_key: str = os.getenv("OPENAI_API_KEY", "")
     openai_base_url: str = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
     openai_model: str = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
     llm_provider: str = os.getenv("LLM_PROVIDER", "auto")  # auto|gemini|openai|offline
-    llm_timeout_seconds: float = float(os.getenv("LLM_TIMEOUT_SECONDS", "10"))
+    llm_timeout_seconds: float = float(os.getenv("LLM_TIMEOUT_SECONDS", "60"))
     # Auth: JWT_SECRET Render env la set pannunga. Illana stable fallback
     # (key/url hash) — token restart la invalid aagaadhu, secret veliya pogadhu.
     jwt_secret: str = os.getenv("JWT_SECRET", "")
