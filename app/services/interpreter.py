@@ -33,7 +33,8 @@ class _Return(Exception):
 
 
 class _Interpreter:
-    def __init__(self, inputs):
+    def __init__(self, inputs, trace=None):
+        self.trace = trace
         self.inputs = list(inputs or [])
         self.out: list[str] = []
         self.steps = 0
@@ -133,6 +134,10 @@ class _Interpreter:
             if isinstance(obj, list) and method == "append" and len(args) == 1:
                 obj.append(args[0])
                 return None
+            if isinstance(obj, list) and method == "pop" and not args:
+                if not obj:
+                    raise LearnerError("index_error", "List empty — pop panna onnum illa.", node.lineno)
+                return obj.pop()
             if isinstance(obj, str) and method in ("upper", "lower", "strip", "title") and not args:
                 return getattr(obj, method)()
             if isinstance(obj, dict) and method == "get" and args:
@@ -212,6 +217,11 @@ class _Interpreter:
 
     def exec_stmt(self, stmt, env):
         self.tick(stmt)
+        if self.trace is not None and len(self.trace) < 100:
+            self.trace.append({"line": getattr(stmt, "lineno", 0),
+                               "variables": {k: repr(v)[:60] for k, v in env.items()
+                                             if not k.startswith("__")},
+                               "output_so_far": "\n".join(self.out)})
         if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1:
             target = stmt.targets[0]
             value = self.eval(stmt.value, env)
@@ -376,3 +386,25 @@ def line_feedback(code: str) -> dict:
     return {"syntax_ok": not has_error, "lines": feedback,
             "summary_tanglish": ("Oru line la thappu irukku, red line paarunga." if has_error
                                  else "Code structure correct! Run panni paarunga.")}
+
+
+def trace_code(code: str, simulated_input: list[str] | None = None) -> dict:
+    """Visual execution: ovvoru step line + variables + output (real interpreter trace)."""
+    if len(code) > MAX_CODE_CHARS:
+        return {"ok": False, "steps": [], "output": "", "error_tanglish": "Code romba perusu."}
+    try:
+        tree = ast.parse(code)
+    except SyntaxError as e:
+        _, message = _syntax_message(e)
+        return {"ok": False, "steps": [], "output": "", "error_tanglish": message}
+    steps: list[dict] = []
+    interp = _Interpreter(simulated_input, trace=steps)
+    try:
+        interp.exec_block(tree.body, {})
+        return {"ok": True, "steps": steps, "output": "\n".join(interp.out), "error_tanglish": ""}
+    except LearnerError as e:
+        return {"ok": False, "steps": steps, "output": "\n".join(interp.out),
+                "error_tanglish": e.message_tanglish, "error_line": e.line}
+    except (_Return, RecursionError):
+        return {"ok": False, "steps": steps, "output": "\n".join(interp.out),
+                "error_tanglish": "Code niruthiten — return/recursion check pannunga."}
