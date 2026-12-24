@@ -29,3 +29,7 @@ def init_db():
     if "user_id" not in cols:  # Release 1 claim column, existing rows safe
         with engine.begin() as conn:
             conn.execute(text("ALTER TABLE learners ADD COLUMN user_id INTEGER"))
+    ucols = {c["name"] for c in inspect(engine).get_columns("users")}
+    if "phone" not in ucols:  # Firebase OTP column, existing rows safe
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE users ADD COLUMN phone VARCHAR(20)"))
