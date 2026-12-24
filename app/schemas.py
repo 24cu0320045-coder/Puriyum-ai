@@ -121,3 +121,29 @@ class AccountDelete(BaseModel):
 class PhoneAuth(BaseModel):
     id_token: str = Field(min_length=20, max_length=4000)
     learner_id: str | None = Field(default=None, max_length=36)
+
+
+class AgentRun(BaseModel):
+    learner_id: str = Field(max_length=36)
+    prompt: str = Field(min_length=3, max_length=1000)
+    language: Literal["tanglish", "tamil", "english"] = "tanglish"
+    max_steps: int = Field(default=6, ge=1, le=10)
+
+
+class LessonProjectEval(BaseModel):
+    learner_id: str = Field(max_length=36)
+    code: str = Field(max_length=5000)
+
+
+class SimulationSubmit(BaseModel):
+    learner_id: str = Field(max_length=36)
+    code: str = Field(max_length=5000)
+
+
+class NotesSearch(BaseModel):
+    notes_text: str = Field(min_length=10, max_length=50000)
+    question: str = Field(min_length=3, max_length=500)
+
+
+class CodeTrace(BaseModel):
+    code: str = Field(min_length=1, max_length=5000)
