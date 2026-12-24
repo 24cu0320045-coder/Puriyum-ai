@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<title>Friendly Python — Coding, unga style la</title>
-<meta name="description" content="Adaptive coding tutor in Tanglish/Tamil/English. Zero la irundhu developer varaikkum.">
+<title>Friendly Python — Learn coding your way</title>
+<meta name="description" content="Adaptive coding tutor with Tamil/Tanglish explanations. From zero to developer.">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/static/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
@@ -26,16 +26,16 @@
   <!-- Onboarding -->
   <section id="view-onboarding" class="view" hidden>
     <div class="card">
-      <h2>Vanakkam! 👋</h2>
-      <p>Zero la irundhu developer aaga help panren. First konjam details:</p>
-      <label>Unga peru <input id="ob-name" autocomplete="name" placeholder="Peru"></label>
+      <h2>Welcome! 👋</h2>
+      <p>I will help you go from zero to developer. First, a few details:</p>
+      <label>Your name <input id="ob-name" autocomplete="name" placeholder="Your name"></label>
       <label>Language
         <select id="ob-language">
-          <option value="tanglish">Tanglish (Tamil English letters la)</option>
+          <option value="tanglish">Tanglish (Tamil in English letters)</option>
           <option value="tamil">தமிழ்</option>
           <option value="english">Simple English</option>
         </select></label>
-      <label>Interest (example idhu vachu varum)
+      <label>Interest (examples will use this)
         <select id="ob-interest">
           <option value="shop">Shop / Business</option>
           <option value="bike">Bike</option>
@@ -47,34 +47,34 @@
         <select id="ob-goal">
           <option value="job">Job</option>
           <option value="college">College project</option>
-          <option value="project">Sondha project</option>
+          <option value="project">Own project</option>
         </select></label>
-      <label>Daily evlo minutes padikalam?
+      <label>How many minutes can you learn daily?
         <select id="ob-minutes">
           <option value="15">15 minutes</option>
           <option value="30">30 minutes</option>
           <option value="60" selected>60 minutes</option>
           <option value="120">2 hours</option>
         </select></label>
-      <button id="ob-start" class="primary">Start pannunga →</button>
-      <p class="muted">Password/email thevai illa. Unga progress indha phone/browser la save aagum.</p>
+      <button id="ob-start" class="primary">Start →</button>
+      <p class="muted">No password or email needed. Your progress is saved in this browser.</p>
     </div>
   </section>
 
   <!-- Diagnostic -->
   <section id="view-diagnostic" class="view" hidden>
     <div class="card">
-      <h2>Chinna level check</h2>
+      <h2>Quick level check</h2>
       <p id="diag-note" class="muted"></p>
       <div id="diag-questions"></div>
-      <button id="diag-submit" class="primary">Mudinjiduchu →</button>
+      <button id="diag-submit" class="primary">Done →</button>
     </div>
   </section>
 
   <!-- Home -->
   <section id="view-home" class="view" hidden>
     <div class="card hero">
-      <h2 id="home-greeting">Vanakkam</h2>
+      <h2 id="home-greeting">Welcome</h2>
       <p id="home-plan"></p>
       <div class="stats">
         <div><strong id="stat-xp">0</strong><span>XP</span></div>
@@ -84,12 +84,12 @@
       <button id="home-continue" class="primary">Continue learning →</button>
     </div>
     <div class="card">
-      <h3>Revision queue (marakkaama irukka)</h3>
-      <div id="revision-list"><p class="muted">Revision due illa. Lesson mudicha inga varum.</p></div>
+      <h3>Revision queue (so you don't forget)</h3>
+      <div id="revision-list"><p class="muted">Nothing due yet. Finish a lesson and it will appear here.</p></div>
     </div>
     <div class="card">
-      <h3>Mastery (evlo purinjirukku)</h3>
-      <div id="mastery-list"><p class="muted">Diagnostic/lesson mudicha mastery theriyum.</p></div>
+      <h3>Mastery (how much you understood)</h3>
+      <div id="mastery-list"><p class="muted">Mastery appears after the level check / lessons.</p></div>
     </div>
   </section>
 
@@ -103,11 +103,11 @@
   <section id="view-teacher" class="view" hidden>
     <div class="card">
       <h2>AI Teacher</h2>
-      <p class="muted" id="teacher-label">Kelvi kelunga — Tanglish/Tamil/English edhuvaalum ok.</p>
+      <p class="muted" id="teacher-label">Ask anything — Tanglish, Tamil or English. Explanations come in Tanglish.</p>
       <div id="chat-history-bar"></div><div id="chat-log" class="chat-log"></div>
       <div class="chat-row">
-        <input id="chat-input" placeholder="Loop na enna? nu kelunga">
-        <button id="chat-mic" class="secondary" title="Voice la kelunga" aria-label="Voice la kelunga">🎤</button><button id="chat-send" class="primary">Send</button>
+        <input id="chat-input" placeholder="Ask: what is a loop?">
+        <button id="chat-mic" class="secondary" title="Ask by voice" aria-label="Ask by voice">🎤</button><button id="chat-send" class="primary">Send</button>
       </div>
     </div>
   </section>
@@ -116,14 +116,14 @@
   <section id="view-build" class="view" hidden>
     <div class="card">
       <h2>🛠️ Build Studio</h2>
-      <p class="muted">Unga sondha Python project build pannunga. AI kitta sollunga, illa neengale ezhudhunge.</p>
-      <label>AI kitta sollunga (Tanglish/English)
-        <input id="ai-build-prompt" placeholder="Example: student marks calculator app build pannu"></label>
-      <button class="primary" id="ai-build-btn">🤖 AI Build pannunga</button>
+      <p class="muted">Build your own Python project. Ask the AI, or write it yourself.</p>
+      <label>Tell the AI what to build (Tanglish/English)
+        <input id="ai-build-prompt" placeholder="Example: build a student marks calculator app"></label>
+      <button class="primary" id="ai-build-btn">🤖 Build with AI</button>
       <p class="muted" id="ai-build-status" role="status"></p>
       <hr>
-      <label>Pudhu project peru <input id="new-project-name" placeholder="En project"></label>
-      <button class="secondary" id="new-project-btn">+ Project create pannunga</button>
+      <label>New project name <input id="new-project-name" placeholder="My project"></label>
+      <button class="secondary" id="new-project-btn">+ Create project</button>
       <div id="build-projects"></div>
     </div>
     <div class="card" id="build-editor-card" hidden>
@@ -135,8 +135,8 @@
         <button class="primary" id="build-save">💾 Save</button>
         <button class="secondary" id="build-run">▶ Run (Python)</button>
         <button class="secondary" id="build-add-file">+ File</button>
-        <button class="secondary" id="build-export">⬇ ZIP download</button>
-        <button class="secondary danger" id="build-delete">🗑 Project delete</button>
+        <button class="secondary" id="build-export">⬇ Download ZIP</button>
+        <button class="secondary danger" id="build-delete">🗑 Delete project</button>
       </div>
       <p class="muted" id="build-status" role="status"></p>
       <pre id="build-out" aria-live="polite"></pre>
@@ -146,62 +146,62 @@
   <!-- More -->
   <section id="view-more" class="view" hidden>
     <div class="card" id="account-card">
-      <h3>Account (progress safe-aa vechuka)</h3>
-      <p class="muted" id="account-status">Login panna progress vera phone layum varum.</p>
+      <h3>Account (keep your progress safe)</h3>
+      <p class="muted" id="account-status">Log in to keep your progress on any phone.</p>
       <div id="account-form">
         <div id="otp-box">
         <label>Mobile number <input id="auth-phone" type="tel" autocomplete="tel" placeholder="+91 98765 43210"></label>
         <div id="recaptcha-box"></div>
-        <button class="primary" id="auth-otp-send">📱 OTP anuppunga</button>
+        <button class="primary" id="auth-otp-send">📱 Send OTP</button>
         <label id="otp-code-row" hidden>OTP code <input id="auth-otp" inputmode="numeric" placeholder="6-digit code"></label>
-        <button class="primary" id="auth-otp-verify" hidden>OTP verify + Login</button>
+        <button class="primary" id="auth-otp-verify" hidden>Verify OTP + Login</button>
         <p class="muted" id="otp-status" role="status"></p>
-        <hr><p class="muted">Illa email la login pannunga:</p>
+        <hr><p class="muted">Or log in with email:</p>
         </div>
-        <label>Email <input id="auth-email" type="email" autocomplete="email" placeholder="unga@email.com"></label>
-        <label>Password <input id="auth-password" type="password" autocomplete="current-password" placeholder="8+ letters"></label>
+        <label>Email <input id="auth-email" type="email" autocomplete="email" placeholder="you@email.com"></label>
+        <label>Password <input id="auth-password" type="password" autocomplete="current-password" placeholder="8+ characters"></label>
         <button class="primary" id="auth-login">Login</button>
-        <button class="secondary" id="auth-register">Pudhu account create pannunga</button>
+        <button class="secondary" id="auth-register">Create new account</button>
       </div>
       <button class="secondary" id="auth-logout" hidden>Logout</button>
-      <button class="secondary danger" id="auth-delete" hidden>🗑 Account + data delete pannunga</button>
+      <button class="secondary danger" id="auth-delete" hidden>🗑 Delete account + data</button>
       <p class="muted"><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a></p>
     </div>
-    <div class="card"><h3>📸 Code photo explain</h3>
-      <p class="muted">Code illa error photo upload pannunga — AI line by line explain pannum.</p>
+    <div class="card"><h3>📸 Explain a code photo</h3>
+      <p class="muted">Upload a photo of code or an error — it will be read and explained line by line.</p>
       <input type="file" id="photo-input" accept="image/png,image/jpeg,image/webp">
-      <button class="primary" id="photo-send">Explain pannunga</button>
+      <button class="primary" id="photo-send">Explain photo</button>
       <div id="photo-result"></div>
     </div>
-    <div class="card"><h3>🐍 Real Python run pannunga (Pyodide)</h3>
-      <p class="muted">Browser laye real Python run aagum. First time load konjam neram aagum.</p>
+    <div class="card"><h3>🐍 Run real Python (Pyodide)</h3>
+      <p class="muted">Real Python runs in your browser. First load takes a few seconds.</p>
       <textarea id="pyodide-code" rows="5" spellcheck="false">for i in range(1, 4):
     print("Vanakkam", i)</textarea>
       <button class="primary" id="pyodide-run">Run ▶</button>
       <pre id="pyodide-out"></pre>
     </div>
     <div class="card"><h3>🏢 Professional Simulator</h3>
-      <p class="muted">Real velai maadhiri: bug fix, client task. Mudicha +20 XP.</p>
+      <p class="muted">Real-work tasks: bug fixes and client requests. Finish for +20 XP.</p>
       <div id="sim-list"></div><div id="sim-box"></div></div>
-    <div class="card"><h3>🎓 En Portfolio</h3><div id="portfolio-box">
-      <button class="secondary" id="portfolio-load">Portfolio paarunga</button></div></div>
+    <div class="card"><h3>🎓 My Portfolio</h3><div id="portfolio-box">
+      <button class="secondary" id="portfolio-load">View portfolio</button></div></div>
     <div class="card"><h3>👁️ Code Trace — line by line</h3>
       <textarea id="trace-code" rows="5" spellcheck="false">total = 0
 for i in range(1, 4):
     total += i
 print(total)</textarea>
-      <button class="primary" id="trace-run">Trace paarunga</button>
+      <button class="primary" id="trace-run">Show trace</button>
       <div id="trace-out"></div></div>
     <div class="card"><h3>📝 Notes Search</h3>
-      <textarea id="notes-text" rows="4" placeholder="Unga notes paste pannunga..."></textarea>
-      <input id="notes-q" placeholder="Notes la enna thedureenga?">
+      <textarea id="notes-text" rows="4" placeholder="Paste your notes here..."></textarea>
+      <input id="notes-q" placeholder="What are you looking for in your notes?">
       <button class="secondary" id="notes-search">Search</button>
       <div id="notes-out"></div></div>
     <div class="card"><h3>Projects ladder</h3><div id="projects-list"></div></div>
     <div class="card"><h3>Mock interview</h3><div id="interview-list"></div></div>
     <div class="card"><h3>12 Agents</h3><div id="agents-list"></div></div>
     <div class="card">
-      <h3>Phone la install pannunga</h3>
+      <h3>Install on your phone</h3>
       <p><strong>iPhone:</strong> Safari → Share (⬆) → <em>Add to Home Screen</em></p>
       <p><strong>Android:</strong> Chrome → ⋮ menu → <em>Install app / Add to Home screen</em></p>
       <p class="muted" id="status-note"></p>
