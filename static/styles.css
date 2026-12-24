@@ -78,3 +78,23 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .msg.typing{opacity:.7;font-style:italic}
 @media (max-width:480px){.chat-row input{min-width:0;flex:1}button{min-height:44px}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+/* Urgent fix: code editor/output contrast — explicit colours in BOTH themes.
+   Bug was: dark mode inherited light text on white textarea (invisible). */
+textarea, #build-code, #pyodide-code, #trace-code, #sim-code, #notes-text{
+  background:#0b1f1d !important; color:#eafffa !important; caret-color:#5eead4;
+  border:1.5px solid #1f3d39; font-family:ui-monospace,Menlo,Consolas,monospace;
+}
+textarea::placeholder{color:#8fb8b1 !important; opacity:1}
+#notes-text{background:#ffffff !important; color:#12211f !important; caret-color:#0f766e}
+pre, #pyodide-out, #build-out{background:#0b1f1d !important; color:#d7f5ef !important}
+#monaco-editor{background:#1e1e1e}
+#monaco-editor .monaco-editor, #monaco-editor .monaco-editor-background{background:#1e1e1e !important}
+input, select{background:#ffffff; color:#12211f}
+@media (prefers-color-scheme:dark){
+  input, select{background:#0d1514; color:#e8f1ef; border-color:#33413e}
+  #notes-text{background:#0d1514 !important; color:#e8f1ef !important}
+  textarea, #build-code, #pyodide-code, #trace-code, #sim-code{
+    background:#071312 !important; color:#eafffa !important; border-color:#2a4a45}
+  pre, #pyodide-out, #build-out{background:#071312 !important; color:#d7f5ef !important}
+}
