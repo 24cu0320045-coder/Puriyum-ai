@@ -1,0 +1,23 @@
+# Render Blueprint — GitHub repo connect panna, Render idha padichu
+# web service + free PostgreSQL create pannum.
+services:
+  - type: web
+    name: puriyum-ai
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: puriyum-db
+          property: connectionString
+      - key: GEMINI_API_KEY
+        sync: false  # Render dashboard la neenga paste pannanum (git la poda koodadhu)
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+databases:
+  - name: puriyum-db
+    plan: free
+    databaseName: puriyum
