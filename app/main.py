@@ -15,16 +15,17 @@ from sqlalchemy.orm import Session
 
 from .config import settings
 from .database import get_db, init_db
-from .models import AgentActivity, Attempt, ConceptMastery, Conversation, Learner, Message, User
+from .models import AgentActivity, Attempt, ConceptMastery, Conversation, Learner, Message, QuestionExposure, User
 from .schemas import (AuthLogin, AuthRegister, CodeFeedback, DiagnosticSubmit, ExerciseCheck,
-                      LearnerCreate, MasteryUpdate, PuriyalaRequest, TutorChat)
+                      AssessmentGenerate, AssessmentSubmit, LearnerCreate, UnderstandCode, UnderstandImage, MasteryUpdate, PuriyalaRequest, TutorChat)
 from .services import agents as agent_svc
 from .services.bkt import P_PRIOR, bkt_update, difficulty_for, revision_due
 from .services.curriculum import (ANALOGIES, DIAGNOSTIC, INTERVIEW_QUESTIONS, LESSONS,
                                   PROJECTS, ROADMAP, puriyala_explanation)
 from .services.interpreter import line_feedback, run_code
 from .services.auth import create_token, decode_token, hash_password, verify_password
-from .services.llm_teacher import provider_status, tutor_answer
+from .services.llm_teacher import provider_status, tutor_answer, vision_answer
+from .services.questions import QUESTIONS, pick_question
 
 STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
 
@@ -118,7 +119,7 @@ def system_status():
     return {
         "implemented": [
             "Onboarding + diagnostic + personalised roadmap (30 lessons)",
-            f"{len(playable)} Python basics lessons fully playable (exercise + hints)",
+            f"{len(playable)} lessons fully playable (exercise + hints)",
             "Puriyala explain-until-understood (9 styles rotate)",
             "Safe AST code practice + Error Doctor + live red/green line feedback",
             "BKT mastery + spaced repetition revision queue + adaptive difficulty",
@@ -129,6 +130,11 @@ def system_status():
             "Voice read-aloud (browser TTS, honest fallback)",
             "Release 1: email+password accounts (JWT), learner claim, chat history",
             "LLM provider abstraction (Gemini/OpenAI-compatible/offline fallback)",
+            "Release 2: dynamic question engine (exposure tracking, adaptive difficulty)",
+            "Release 2: voice-ask (browser STT, honest fallback) + Mermaid diagrams",
+            "Release 3: photo/code understanding (Gemini Vision, free OCR alternative)",
+            "Release 3: Pyodide in-browser real Python (free Docker-sandbox alternative)",
+            "Renamed: Friendly Python (formerly Puriyum AI)",
         ],
         "outline_lessons": outline,
         "roadmap_not_yet": [
@@ -538,3 +544,85 @@ def get_conversation(conversation_id: str, learner_id: str | None = None,
     msgs = db.query(Message).filter_by(conversation_id=conv.id).order_by(Message.id).all()
     return {"id": conv.public_id, "title": conv.title,
             "messages": [{"role": m.role, "text": m.text, "engine": m.engine} for m in msgs]}
+
+
+# ---------------- Release 2: Dynamic questions ----------------
+@app.post("/api/assessments/generate")
+def assessment_generate(payload: AssessmentGenerate, db: Session = Depends(get_db)):
+    learner = _learner_or_404(db, payload.learner_id)
+    seen = {r.question_id for r in db.query(QuestionExposure)
+            .filter_by(learner_id=learner.id).all()}
+    mastery_row = db.query(ConceptMastery).filter_by(
+        learner_id=learner.id, concept=payload.concept).first()
+    mastery = mastery_row.p_known if mastery_row else P_PRIOR
+    question, order = pick_question(payload.concept, mastery, seen,
+                                    f"{learner.public_id}:{len(seen)}")
+    db.add(QuestionExposure(learner_id=learner.id, question_id=question["id"],
+                            concept=question["concept"]))
+    db.commit()
+    return {"question_id": question["id"], "concept": question["concept"],
+            "difficulty": question["difficulty"], "question": question["question"],
+            "options": [question["options"][i] for i in order], "order": order}
+
+
+@app.post("/api/assessments/submit")
+def assessment_submit(payload: AssessmentSubmit, db: Session = Depends(get_db)):
+    learner = _learner_or_404(db, payload.learner_id)
+    question = next((q for q in QUESTIONS if q["id"] == payload.question_id), None)
+    if not question or payload.selected >= len(payload.order):
+        raise HTTPException(404, "Question illa.")
+    correct = payload.order[payload.selected] == question["answer"]
+    row = (db.query(QuestionExposure)
+           .filter_by(learner_id=learner.id, question_id=question["id"])
+           .order_by(QuestionExposure.id.desc()).first())
+    if row:
+        row.correct = correct
+        db.commit()
+    mastery = _apply_mastery(db, learner.id, question["concept"], correct, 0)
+    if correct:
+        learner.xp += 5
+        db.commit()
+    return {"correct": correct, "explain_tanglish": question["explain_tanglish"],
+            "mastery": mastery, "xp": learner.xp}
+
+
+# ---------------- Release 3: Visual understanding ----------------
+@app.post("/api/understand/image")
+def understand_image(payload: UnderstandImage):
+    import base64 as _b64
+    try:
+        raw = _b64.b64decode(payload.image_base64, validate=True)
+    except Exception:
+        raise HTTPException(422, "Image correct illa. Marubadiyum upload pannunga.")
+    if len(raw) > 4_500_000:
+        raise HTTPException(413, "Photo romba perusu (4.5MB kulla veinga).")
+    return vision_answer(payload.image_base64, payload.mime_type,
+                         payload.question, payload.language)
+
+
+@app.post("/api/understand/code")
+def understand_code(payload: UnderstandCode, db: Session = Depends(get_db)):
+    import ast as _ast
+    try:
+        tree = _ast.parse(payload.code)
+    except SyntaxError as e:
+        return {"ok": False, "structure": [],
+                "answer": f"Syntax error line {e.lineno}: {e.msg}. First idha fix pannunga.",
+                "engine": "ast"}
+    structure = []
+    for node in _ast.walk(tree):
+        if isinstance(node, _ast.FunctionDef):
+            structure.append(f"function {node.name}() line {node.lineno}")
+        elif isinstance(node, _ast.ClassDef):
+            structure.append(f"class {node.name} line {node.lineno}")
+        elif isinstance(node, _ast.For):
+            structure.append(f"for loop line {node.lineno}")
+        elif isinstance(node, _ast.While):
+            structure.append(f"while loop line {node.lineno}")
+        elif isinstance(node, _ast.If):
+            structure.append(f"if condition line {node.lineno}")
+    result = tutor_answer("Indha code line by line explain pannunga:\n" + payload.code,
+                          "general", payload.language, [])
+    result["ok"] = True
+    result["structure"] = structure
+    return result
