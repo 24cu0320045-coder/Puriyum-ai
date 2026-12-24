@@ -1,4 +1,4 @@
-// Puriyum AI service worker — app shell cache (offline la open aagum).
+// Friendly Python service worker — app shell cache (offline la open aagum).
 // API calls cache panna maatom (progress data fresh-aa irukkanum).
 const CACHE = "puriyum-ai-v1";
 const SHELL = ["/", "/static/styles.css", "/static/app.js", "/manifest.json",
