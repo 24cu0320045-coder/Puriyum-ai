@@ -19,7 +19,8 @@ from .models import (AgentActivity, Attempt, BuildFile, BuildProject, ConceptMas
                      Conversation, Learner, Message, QuestionExposure, User)
 from .schemas import (AuthLogin, AuthRegister, CodeFeedback, DiagnosticSubmit, ExerciseCheck,
                       AssessmentGenerate, AssessmentSubmit, LearnerCreate, UnderstandCode, UnderstandImage, MasteryUpdate, PuriyalaRequest, TutorChat,
-                      AccountDelete, AIBuild, FileUpsert, PhoneAuth, ProjectCreate, ProjectRename)
+                      AccountDelete, AgentRun, AIBuild, CodeTrace, FileUpsert, LessonProjectEval, NotesSearch,
+                      PhoneAuth, ProjectCreate, ProjectRename, SimulationSubmit)
 from .services import agents as agent_svc
 from .services.bkt import P_PRIOR, bkt_update, difficulty_for, revision_due
 from .services.curriculum import (ANALOGIES, DIAGNOSTIC, INTERVIEW_QUESTIONS, LESSONS,
@@ -144,6 +145,11 @@ def system_status():
             "Release 3: Pyodide in-browser real Python (free Docker-sandbox alternative)",
             "Renamed: Friendly Python (formerly Puriyum AI)",
             "Release 4: Build Studio (Monaco editor, projects/files, AI build, ZIP export)",
+            "Release 5: agent orchestrator (planner/developer/tester/debugger/reviewer, budget/cancel)",
+            "Release 6: lesson->project guided builder + evaluation",
+            "Release 7: professional simulator (bug/client tasks, XP)",
+            "Release 8: portfolio + resume bullets + skill gaps",
+            "18 playable lessons, visual code trace, notes search (keyword RAG)",
             "Play Store prep: privacy/terms pages, account+data deletion",
         ],
         "outline_lessons": outline,
@@ -874,3 +880,120 @@ def auth_phone(payload: PhoneAuth, request: Request, db: Session = Depends(get_d
 def assetlinks():
     return FileResponse(STATIC_DIR / ".well-known" / "assetlinks.json",
                         media_type="application/json")
+
+
+# ---------------- Release 5-8: Agents / Projects / Simulator / Career ----------------
+@app.post("/api/agent/run")
+def agent_run_endpoint(payload: AgentRun, db: Session = Depends(get_db)):
+    from .services.studio import agent_run
+    learner = _learner_or_404(db, payload.learner_id)
+    run = agent_run(payload.prompt, payload.language, payload.max_steps)
+    agent_svc.log_activity(db, learner.id, "Orchestrator", "agent_run",
+                           f"{run['status']} steps={run['budget']['used']}")
+    # Project files save pannuvom (Build Studio la theriyum)
+    if run.get("project"):
+        project = BuildProject(learner_id=learner.id, name=run["project"]["name"],
+                               description=run["project"]["description"])
+        db.add(project); db.flush()
+        for f in run["project"]["files"]:
+            db.add(BuildFile(project_id=project.id, path=f["path"], content=f["content"]))
+        db.commit()
+        run["saved_project_id"] = project.public_id
+    return run
+
+
+@app.get("/api/agent/runs/{run_id}")
+def agent_run_get(run_id: str):
+    from .services.studio import agent_get
+    run = agent_get(run_id)
+    if not run:
+        raise HTTPException(404, "Run illa.")
+    return run
+
+
+@app.post("/api/agent/runs/{run_id}/cancel")
+def agent_run_cancel(run_id: str):
+    from .services.studio import agent_cancel
+    run = agent_cancel(run_id)
+    if not run:
+        raise HTTPException(404, "Run illa.")
+    return run
+
+
+@app.get("/api/lessons/{slug}/project")
+def lesson_project(slug: str):
+    from .services.studio import LESSON_PROJECTS
+    target = next((l for l in LESSONS if l["slug"] == slug), None)
+    if not target:
+        raise HTTPException(404, "Lesson illa.")
+    title, task, required = LESSON_PROJECTS.get(
+        target["concept"], ("Mini Project", "Concept use panni chinna program.", []))
+    return {"lesson_slug": slug, "concept": target["concept"], "project_title": title,
+            "task_tanglish": task, "required": required,
+            "levels": ["Guided: hints oda", "Independent: neengale", "Challenge: real problem"]}
+
+
+@app.post("/api/lessons/{slug}/project/evaluate")
+def lesson_project_evaluate(slug: str, payload: LessonProjectEval,
+                            db: Session = Depends(get_db)):
+    from .services.studio import evaluate_lesson_project
+    target = next((l for l in LESSONS if l["slug"] == slug), None)
+    if not target:
+        raise HTTPException(404, "Lesson illa.")
+    learner = _learner_or_404(db, payload.learner_id)
+    result = evaluate_lesson_project(target["concept"], payload.code)
+    if result["score"] == 100:
+        learner.xp += 15; db.commit()
+        result["xp_award"] = 15
+    return result
+
+
+@app.get("/api/simulations")
+def simulations():
+    from .services.studio import SIMULATIONS
+    return {"simulations": [{k: v for k, v in s.items() if k != "expected_output"}
+                            for s in SIMULATIONS]}
+
+
+@app.post("/api/simulations/{sim_id}/submit")
+def simulation_submit(sim_id: str, payload: SimulationSubmit, db: Session = Depends(get_db)):
+    from .services.studio import evaluate_simulation
+    learner = _learner_or_404(db, payload.learner_id)
+    result = evaluate_simulation(sim_id, payload.code)
+    if result is None:
+        raise HTTPException(404, "Simulation illa.")
+    if result["passed"]:
+        learner.xp += result["xp_award"]; db.commit()
+    result["xp"] = learner.xp
+    return result
+
+
+@app.get("/api/portfolio")
+def portfolio(learner_id: str, db: Session = Depends(get_db)):
+    learner = _learner_or_404(db, learner_id)
+    projects = (db.query(BuildProject).filter_by(learner_id=learner.id)
+                .order_by(BuildProject.updated_at.desc()).all())
+    mastery = db.query(ConceptMastery).filter_by(learner_id=learner.id).all()
+    strong = [m.concept for m in mastery if m.p_known >= 0.7]
+    weak = [m.concept for m in mastery if m.p_known < 0.4]
+    return {"learner": _learner_public(learner),
+            "projects": [_project_public(db, p) for p in projects],
+            "strong_concepts": strong, "skill_gaps": weak,
+            "resume_bullets": [
+                f"Built {len(projects)} Python project(s) in Friendly Python Build Studio",
+                f"Mastered concepts: {', '.join(strong) if strong else 'in progress'}",
+                f"{learner.xp} XP, {learner.streak_days}-day learning streak"],
+            "next_steps_tanglish": ("Skill gap: " + ", ".join(weak) + " practice pannunga."
+                                    if weak else "Adutha lesson/project polam!")}
+
+
+@app.post("/api/notes/search")
+def notes_search_endpoint(payload: NotesSearch):
+    from .services.studio import notes_search
+    return notes_search(payload.notes_text, payload.question)
+
+
+@app.post("/api/code/trace")
+def code_trace(payload: CodeTrace):
+    from .services.interpreter import trace_code
+    return trace_code(payload.code)
