@@ -46,7 +46,7 @@ def test_pwa_manifest_and_service_worker_served():
     assert data["short_name"] == "Friendly Python" and data["display"] == "standalone"
     assert any(i["sizes"] == "512x512" for i in data["icons"])
     sw = client.get("/sw.js")
-    assert sw.status_code == 200 and "puriyum-ai" in sw.text
+    assert sw.status_code == 200 and "friendly-python" in sw.text
     home = client.get("/")
     assert home.status_code == 200 and "Friendly Python" in home.text
     assert client.get("/static/icons/icon-192.png").status_code == 200
