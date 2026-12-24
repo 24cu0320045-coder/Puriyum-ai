@@ -1,4 +1,6 @@
-# Puriyum AI — Standalone App
+# Friendly Python — Standalone App
+
+> Formerly **Puriyum AI** (renamed 2026-12-25 by founder). College submission docs still say Puriyum AI. Live link unchanged: https://puriyum-ai.onrender.com
 
 **Coding, unga style la puriyum.** Adaptive coding tutor in Tanglish / Tamil / simple
 English that takes a complete non-programmer from zero toward developer — each learner
