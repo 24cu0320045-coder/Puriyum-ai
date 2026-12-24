@@ -84,7 +84,7 @@ def _post_json(url: str, payload: dict, headers: dict) -> dict:
 
 
 GEMINI_MODELS = []
-for _m in [settings.gemini_model, "gemini-2.5-flash"]:
+for _m in [settings.gemini_model, "gemini-2.5-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash", "gemini-flash-latest"]:
     if _m and _m not in GEMINI_MODELS:
         GEMINI_MODELS.append(_m)
 def _gemini_generate(payload: dict) -> str:
