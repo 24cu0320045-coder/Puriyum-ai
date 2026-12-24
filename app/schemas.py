@@ -88,3 +88,36 @@ class UnderstandCode(BaseModel):
     code: str = Field(min_length=1, max_length=5000)
     language: Literal["tanglish", "tamil", "english"] = "tanglish"
     learner_id: str | None = Field(default=None, max_length=36)
+
+
+class ProjectCreate(BaseModel):
+    learner_id: str = Field(max_length=36)
+    name: str = Field(min_length=1, max_length=160)
+    description: str = Field(default="", max_length=1000)
+
+
+class ProjectRename(BaseModel):
+    learner_id: str = Field(max_length=36)
+    name: str = Field(min_length=1, max_length=160)
+    description: str = Field(default="", max_length=1000)
+
+
+class FileUpsert(BaseModel):
+    learner_id: str = Field(max_length=36)
+    path: str = Field(min_length=1, max_length=200)
+    content: str = Field(default="", max_length=50000)
+
+
+class AIBuild(BaseModel):
+    learner_id: str = Field(max_length=36)
+    prompt: str = Field(min_length=3, max_length=1000)
+    language: Literal["tanglish", "tamil", "english"] = "tanglish"
+
+
+class AccountDelete(BaseModel):
+    password: str = Field(min_length=1, max_length=200)
+
+
+class PhoneAuth(BaseModel):
+    id_token: str = Field(min_length=20, max_length=4000)
+    learner_id: str | None = Field(default=None, max_length=36)
