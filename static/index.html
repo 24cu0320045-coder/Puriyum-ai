@@ -107,8 +107,39 @@
       <div id="chat-history-bar"></div><div id="chat-log" class="chat-log"></div>
       <div class="chat-row">
         <input id="chat-input" placeholder="Loop na enna? nu kelunga">
-        <button id="chat-mic" class="secondary" title="Voice la kelunga">🎤</button><button id="chat-send" class="primary">Send</button>
+        <button id="chat-mic" class="secondary" title="Voice la kelunga" aria-label="Voice la kelunga">🎤</button><button id="chat-send" class="primary">Send</button>
       </div>
+    </div>
+  </section>
+
+  <!-- Build Studio (Release 4) -->
+  <section id="view-build" class="view" hidden>
+    <div class="card">
+      <h2>🛠️ Build Studio</h2>
+      <p class="muted">Unga sondha Python project build pannunga. AI kitta sollunga, illa neengale ezhudhunge.</p>
+      <label>AI kitta sollunga (Tanglish/English)
+        <input id="ai-build-prompt" placeholder="Example: student marks calculator app build pannu"></label>
+      <button class="primary" id="ai-build-btn">🤖 AI Build pannunga</button>
+      <p class="muted" id="ai-build-status" role="status"></p>
+      <hr>
+      <label>Pudhu project peru <input id="new-project-name" placeholder="En project"></label>
+      <button class="secondary" id="new-project-btn">+ Project create pannunga</button>
+      <div id="build-projects"></div>
+    </div>
+    <div class="card" id="build-editor-card" hidden>
+      <h3 id="build-project-name"></h3>
+      <div id="build-files" role="tablist" aria-label="Files"></div>
+      <div id="monaco-wrap" hidden><div id="monaco-editor" style="height:320px;border:1px solid #ccc;border-radius:8px"></div></div>
+      <textarea id="build-code" rows="12" spellcheck="false" autocapitalize="off" aria-label="Code editor"></textarea>
+      <div class="row">
+        <button class="primary" id="build-save">💾 Save</button>
+        <button class="secondary" id="build-run">▶ Run (Python)</button>
+        <button class="secondary" id="build-add-file">+ File</button>
+        <button class="secondary" id="build-export">⬇ ZIP download</button>
+        <button class="secondary danger" id="build-delete">🗑 Project delete</button>
+      </div>
+      <p class="muted" id="build-status" role="status"></p>
+      <pre id="build-out" aria-live="polite"></pre>
     </div>
   </section>
 
@@ -118,12 +149,23 @@
       <h3>Account (progress safe-aa vechuka)</h3>
       <p class="muted" id="account-status">Login panna progress vera phone layum varum.</p>
       <div id="account-form">
+        <div id="otp-box">
+        <label>Mobile number <input id="auth-phone" type="tel" autocomplete="tel" placeholder="+91 98765 43210"></label>
+        <div id="recaptcha-box"></div>
+        <button class="primary" id="auth-otp-send">📱 OTP anuppunga</button>
+        <label id="otp-code-row" hidden>OTP code <input id="auth-otp" inputmode="numeric" placeholder="6-digit code"></label>
+        <button class="primary" id="auth-otp-verify" hidden>OTP verify + Login</button>
+        <p class="muted" id="otp-status" role="status"></p>
+        <hr><p class="muted">Illa email la login pannunga:</p>
+        </div>
         <label>Email <input id="auth-email" type="email" autocomplete="email" placeholder="unga@email.com"></label>
         <label>Password <input id="auth-password" type="password" autocomplete="current-password" placeholder="8+ letters"></label>
         <button class="primary" id="auth-login">Login</button>
         <button class="secondary" id="auth-register">Pudhu account create pannunga</button>
       </div>
       <button class="secondary" id="auth-logout" hidden>Logout</button>
+      <button class="secondary danger" id="auth-delete" hidden>🗑 Account + data delete pannunga</button>
+      <p class="muted"><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a></p>
     </div>
     <div class="card"><h3>📸 Code photo explain</h3>
       <p class="muted">Code illa error photo upload pannunga — AI line by line explain pannum.</p>
@@ -150,14 +192,14 @@
   </section>
 </main>
 
-<nav id="tabbar" hidden>
+<nav id="tabbar" hidden aria-label="Main">
   <button data-view="home" class="active">🏠<span>Home</span></button>
   <button data-view="learn">📚<span>Learn</span></button>
   <button data-view="teacher">🤖<span>Teacher</span></button>
+  <button data-view="build">🛠️<span>Build</span></button>
   <button data-view="more">•••<span>More</span></button>
 </nav>
 
-<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>
