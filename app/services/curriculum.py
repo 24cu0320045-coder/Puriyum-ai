@@ -180,6 +180,55 @@ PLAYABLE_LESSONS = [
                "s = Shop(\"Sri\")", "print(s.name)"], stage="python-next"),
 ]
 
+PLAYABLE_LESSONS += [
+    _playable("python-files", "files", "Files & Data Save — Notes App",
+              "Real app la data file/DB la save aagum. Practice la list la notes save panni "
+              "append vachu add pannuvom — adhe logic dhaan file save oda base.",
+              "notes = []\nnotes.append(\"Tea 20\")\nprint(len(notes))",
+              ["append bracket marandhururadhu"],
+              {"prompt": "notes = [] create panni, notes.append(\"Tea\") aprom print(len(notes)) pannunga. Output 1.",
+               "expected_output": "1"},
+              ["notes = []", "notes.append(\"Tea\")", "print(len(notes))"], stage="python-next"),
+    _playable("dsa-logic", "logic", "Logic Building — Sum Pattern",
+              "Problem-a chinna step-aa pirikuradhu dhaan logic. Total sum ku: total=0, "
+              "ovvoru number-aiyum add pannunga.",
+              "total = 0\nfor i in range(1, 5):\n    total += i\nprint(total)",
+              ["total first 0 podaama viduradhu"],
+              {"prompt": "1 la irundhu 10 varaikkum sum print pannunga. Output 55.",
+               "expected_output": "55"},
+              ["total = 0", "for i in range(1, 11):", "    total += i", "print(total)"], stage="dsa"),
+    _playable("dsa-arrays", "arrays", "Arrays — Biggest Number",
+              "List la periya number kandupidikka: first-a biggest nu vachu, ovvonnaiyum compare pannunga.",
+              "marks = [40, 85, 60]\nbig = marks[0]\nfor m in marks:\n    if m > big:\n        big = m\nprint(big)",
+              ["big first value podaama 0 vachururadhu (negative numbers la thappu)"],
+              {"prompt": "marks = [40, 85, 60] la biggest print pannunga. Output 85.",
+               "expected_output": "85"},
+              ["big = marks[0]", "for m in marks:", "    if m > big:", "        big = m", "print(big)"], stage="dsa"),
+    _playable("dsa-search-sort", "search_sort", "Searching — Item Irukka?",
+              "Linear search: ovvoru item-aa check panni theduradhu. Binary search sorted list la paadhi paadhiya thedum — fast.",
+              "items = [\"tea\", \"coffee\"]\nfound = 0\nfor x in items:\n    if x == \"coffee\":\n        found = 1\nprint(found)",
+              ["== ku badhila = poduradhu"],
+              {"prompt": "items = [\"tea\", \"coffee\"] la coffee irundha print(1) varura maadhiri ezhudhunge. Output 1.",
+               "expected_output": "1"},
+              ["found = 0", "for x in items:", "    if x == \"coffee\":", "        found = 1", "print(found)"], stage="dsa"),
+    _playable("dsa-stack-queue", "stack_queue", "Stack — Plate Aduppu",
+              "Stack: last potta plate dhaan first edukka mudiyum (LIFO). append podum, pop edukkkum.",
+              "stack = []\nstack.append(10)\nstack.append(20)\nprint(stack.pop())",
+              ["pop empty list la panna error"],
+              {"prompt": "stack la 10, 20 append panni print(stack.pop()) pannunga. Output 20.",
+               "expected_output": "20"},
+              ["stack = []", "stack.append(10)", "stack.append(20)", "print(stack.pop())"], stage="dsa"),
+    _playable("dsa-big-o", "big_o", "Big-O — Speed Puriyunga",
+              "Big-O code evlo fast nu sollum. Oru loop = O(n). Loop kulla loop = O(n²) slow. "
+              "Interview la kandippa kepanga.",
+              "count = 0\nfor i in range(5):\n    count += 1\nprint(count)",
+              ["Rendu nested loop speed-a romba korachudum"],
+              {"prompt": "count loop vachu range(5) evlo time run aagudhu nu print pannunga. Output 5.",
+               "expected_output": "5"},
+              ["count = 0", "for i in range(5):", "    count += 1", "print(count)"], stage="dsa"),
+]
+_PLAYABLE_SLUGS = {l["slug"] for l in PLAYABLE_LESSONS}
+
 _OUTLINE = [
     ("python-files", "python-next", "files", "Files — Save & Read",
      "Data-va file la save panni marubadiyum padikuradhu; CSV/JSON basics."),
@@ -224,7 +273,7 @@ OUTLINE_LESSONS = [
      "explain_tanglish": explain + " (Indha lesson outline dhaan — full exercise version "
                                    "adutha update la varum. Ippo AI Teacher kitta idha pathi kelunga.)",
      "code_example": "", "common_mistakes": [], "exercise": None, "hints": []}
-    for slug, stage, concept, title, explain in _OUTLINE
+    for slug, stage, concept, title, explain in _OUTLINE if slug not in _PLAYABLE_SLUGS
 ]
 
 LESSONS = PLAYABLE_LESSONS + OUTLINE_LESSONS
