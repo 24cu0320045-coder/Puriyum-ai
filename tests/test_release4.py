@@ -108,3 +108,43 @@ def test_assessment_irt_theta():
     r = client.post("/api/assessments/submit", json={"learner_id": lid,
                     "question_id": q["question_id"], "selected": 0, "order": q["order"]})
     assert r.status_code == 200 and "ability_theta" in r.json()["irt"]
+
+
+def test_agent_orchestrator_budget_and_cancel():
+    lid = _learner("Agent")
+    r = client.post("/api/agent/run", json={"learner_id": lid,
+                    "prompt": "tea shop billing app", "max_steps": 6})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "completed"
+    agents = [s["agent"] for s in body["steps"]]
+    assert agents[0] == "Planner Agent" and "Tester Agent" in agents
+    assert body["saved_project_id"]
+    assert client.post(f"/api/agent/runs/{body['id']}/cancel").status_code == 200
+
+
+def test_lesson_project_and_simulator_and_portfolio():
+    lid = _learner("Pro")
+    p = client.get("/api/lessons/python-loops/project").json()
+    assert p["project_title"]
+    r = client.post("/api/lessons/python-loops/project/evaluate",
+                    json={"learner_id": lid, "code": "for i in range(3):\n    print(i)"})
+    assert r.json()["score"] == 100
+    sims = client.get("/api/simulations").json()["simulations"]
+    assert len(sims) >= 4 and "expected_output" not in sims[0]
+    r = client.post("/api/simulations/bug-bill-total/submit",
+                    json={"learner_id": lid, "code": "print(2*20+30)"})
+    assert r.json()["passed"] is True
+    pf = client.get(f"/api/portfolio?learner_id={lid}").json()
+    assert pf["resume_bullets"]
+
+
+def test_notes_search_and_trace_and_18_playable():
+    r = client.post("/api/notes/search", json={
+        "notes_text": "Loop na ore velaya pala time seiyuradhu.\n\nVariable na peru vacha box.",
+        "question": "loop na enna"})
+    assert "Loop" in r.json()["answer_tanglish"]
+    t = client.post("/api/code/trace", json={"code": "x = 1\nx += 2\nprint(x)"}).json()
+    assert t["ok"] and t["output"] == "3" and len(t["steps"]) == 3
+    lessons = client.get("/api/lessons").json()["lessons"]
+    assert sum(l["status"] == "playable" for l in lessons) == 18
