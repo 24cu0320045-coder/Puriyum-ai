@@ -65,3 +65,16 @@ summary{cursor:pointer;font-weight:600}
   #tabbar{background:#16211f;border-color:#33413e}
   button.secondary{background:#1c2b28;color:#5eead4}
 }
+
+/* Release 4 polish: Build Studio, accessibility, mobile */
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button.danger{color:#b91c1c;border-color:#fecaca}
+button:disabled{opacity:.55;cursor:not-allowed}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #0f766e;outline-offset:2px}
+#build-files{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#build-files button.selected{background:#0f766e;color:#fff}
+#build-code{width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;border-radius:8px;padding:10px;box-sizing:border-box}
+#build-out{background:#0b1220;color:#d1fae5;padding:12px;border-radius:8px;white-space:pre-wrap;min-height:44px}
+.msg.typing{opacity:.7;font-style:italic}
+@media (max-width:480px){.chat-row input{min-width:0;flex:1}button{min-height:44px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
