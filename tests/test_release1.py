@@ -103,3 +103,42 @@ def test_security_headers_and_status():
     assert r.headers["x-frame-options"] == "DENY"
     status = client.get("/api/system/status").json()
     assert any("Release 1" in x for x in status["implemented"])
+
+
+def test_dynamic_question_no_repeat_and_submit():
+    learner = _learner()
+    seen = set()
+    for _ in range(3):
+        q = client.post("/api/assessments/generate", json={
+            "learner_id": learner["id"], "concept": "loops"}).json()
+        assert q["question_id"] not in seen or len(seen) >= 2
+        seen.add(q["question_id"])
+        r = client.post("/api/assessments/submit", json={
+            "learner_id": learner["id"], "question_id": q["question_id"],
+            "selected": 0, "order": q["order"]})
+        assert r.status_code == 200 and "explain_tanglish" in r.json()
+
+
+def test_new_playable_lessons():
+    lessons = client.get("/api/lessons").json()["lessons"]
+    playable = [l for l in lessons if l["status"] == "playable"]
+    assert len(playable) == 12
+    learner = _learner()
+    r = client.post("/api/exercises/check", json={
+        "lesson_slug": "python-dictionaries",
+        "code": "prices = {\"tea\": 20, \"coffee\": 30}\nprint(prices[\"coffee\"])",
+        "learner_id": learner["id"]})
+    assert r.json()["correct"] is True
+
+
+def test_understand_code_and_image_validation():
+    r = client.post("/api/understand/code", json={
+        "code": "for i in range(3):\n    print(i)"})
+    assert r.status_code == 200 and r.json()["ok"] is True
+    assert any("for loop" in x for x in r.json()["structure"])
+    bad = client.post("/api/understand/image", json={
+        "image_base64": "!!!not-base64!!!", "mime_type": "image/jpeg"})
+    assert bad.status_code == 422
+    ok = client.post("/api/understand/image", json={
+        "image_base64": "aGVsbG8=", "mime_type": "image/jpeg"})
+    assert ok.status_code == 200 and ok.json()["engine"] == "offline_tutor"  # no key in tests
