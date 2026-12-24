@@ -19,6 +19,13 @@ def get_db():
 
 
 def init_db():
+    """Additive-only migration: pudhu table create, pazhaya data delete aagaadhu.
+    Alembic-ready note docs/DEPLOYMENT_GUIDE.md la irukku."""
+    from sqlalchemy import inspect, text
     from . import models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+    cols = {c["name"] for c in inspect(engine).get_columns("learners")}
+    if "user_id" not in cols:  # Release 1 claim column, existing rows safe
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE learners ADD COLUMN user_id INTEGER"))
