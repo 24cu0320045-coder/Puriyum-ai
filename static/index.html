@@ -104,7 +104,7 @@
     <div class="card">
       <h2>AI Teacher</h2>
       <p class="muted" id="teacher-label">Kelvi kelunga — Tanglish/Tamil/English edhuvaalum ok.</p>
-      <div id="chat-log" class="chat-log"></div>
+      <div id="chat-history-bar"></div><div id="chat-log" class="chat-log"></div>
       <div class="chat-row">
         <input id="chat-input" placeholder="Loop na enna? nu kelunga">
         <button id="chat-send" class="primary">Send</button>
@@ -114,6 +114,17 @@
 
   <!-- More -->
   <section id="view-more" class="view" hidden>
+    <div class="card" id="account-card">
+      <h3>Account (progress safe-aa vechuka)</h3>
+      <p class="muted" id="account-status">Login panna progress vera phone layum varum.</p>
+      <div id="account-form">
+        <label>Email <input id="auth-email" type="email" autocomplete="email" placeholder="unga@email.com"></label>
+        <label>Password <input id="auth-password" type="password" autocomplete="current-password" placeholder="8+ letters"></label>
+        <button class="primary" id="auth-login">Login</button>
+        <button class="secondary" id="auth-register">Pudhu account create pannunga</button>
+      </div>
+      <button class="secondary" id="auth-logout" hidden>Logout</button>
+    </div>
     <div class="card"><h3>Projects ladder</h3><div id="projects-list"></div></div>
     <div class="card"><h3>Mock interview</h3><div id="interview-list"></div></div>
     <div class="card"><h3>12 Agents</h3><div id="agents-list"></div></div>
