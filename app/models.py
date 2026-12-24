@@ -34,6 +34,7 @@ class Learner(Base):
     streak_days = Column(Integer, default=1)
     last_active_date = Column(Date, nullable=True)
     created_at = Column(DateTime, default=_now)
+    user_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=True)
 
     mastery = relationship("ConceptMastery", back_populates="learner", cascade="all, delete-orphan")
     attempts = relationship("Attempt", back_populates="learner", cascade="all, delete-orphan")
@@ -83,3 +84,36 @@ class AgentActivity(Base):
     created_at = Column(DateTime, default=_now)
 
     learner = relationship("Learner", back_populates="activity")
+
+
+class User(Base):
+    """Release 1: email+password account. Learner progress claim panna mudiyum."""
+    __tablename__ = "users"
+    id = Column(Integer, primary_key=True, index=True)
+    email = Column(String(254), unique=True, index=True, nullable=False)
+    password_hash = Column(String(300), nullable=False)  # pbkdf2_sha256$iter$salt$hash
+    display_name = Column(String(120), default="")
+    created_at = Column(DateTime, default=_now)
+    last_login_at = Column(DateTime, nullable=True)
+
+
+class Conversation(Base):
+    __tablename__ = "conversations"
+    id = Column(Integer, primary_key=True, index=True)
+    public_id = Column(String(36), unique=True, index=True, nullable=False,
+                       default=lambda: str(uuid.uuid4()))
+    learner_id = Column(Integer, ForeignKey("learners.id"), index=True, nullable=True)
+    user_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=True)
+    title = Column(String(200), default="AI Teacher chat")
+    created_at = Column(DateTime, default=_now)
+    updated_at = Column(DateTime, default=_now)
+
+
+class Message(Base):
+    __tablename__ = "messages"
+    id = Column(Integer, primary_key=True, index=True)
+    conversation_id = Column(Integer, ForeignKey("conversations.id"), index=True, nullable=False)
+    role = Column(String(20), nullable=False)  # user|assistant
+    text = Column(Text, nullable=False)
+    engine = Column(String(40), default="")
+    created_at = Column(DateTime, default=_now)
