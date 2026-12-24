@@ -166,3 +166,32 @@ def tutor_answer(message: str, interest: str = "shop", language: str = "tanglish
         result["label_tanglish"] = ("AI Teacher ippo connect aagala, offline tutor answer "
                                     "kuduthirukken. Konjam neram kalichu try pannunga.")
     return result
+
+
+def vision_answer(image_base64: str, mime_type: str, question: str, language: str) -> dict:
+    """Gemini Vision (free alternative to paid OCR). Key illana honest label."""
+    if not settings.gemini_api_key:
+        return {"answer": "Photo explain panna AI key venum — ippo connect pannala. "
+                          "Code-a text-aa paste pannunga, explain panren.",
+                "engine": "offline_tutor", "label_tanglish": "Vision ippo available illa (key illa)."}
+    system = SYSTEM_PROMPT.format(
+        language_instruction=LANGUAGE_INSTRUCTIONS.get(language, LANGUAGE_INSTRUCTIONS["tanglish"]),
+        interest="general")
+    prompt = (question + " Photo la irukkura code/error first exact-aa ezhudhunge, "
+              "uncertain character irundha 'confirm pannunga' nu sollunga, invent pannaadhinga. "
+              "Apram line by line explain pannunga, oru practice kelvi kudunga.")
+    url = (f"https://generativelanguage.googleapis.com/v1beta/models/"
+           f"{settings.gemini_model}:generateContent")
+    try:
+        data = _post_json(url, {"systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [
+                {"inline_data": {"mime_type": mime_type, "data": image_base64}},
+                {"text": prompt}]}],
+            "generationConfig": {"temperature": 0.4, "maxOutputTokens": 1000}},
+            {"x-goog-api-key": settings.gemini_api_key})
+        return {"answer": data["candidates"][0]["content"]["parts"][0]["text"],
+                "engine": "gemini_vision", "label_tanglish": "AI Vision (Gemini) answer."}
+    except Exception:
+        return {"answer": "Photo ippo padikka mudiyala. Clear photo try pannunga, "
+                          "illa code text paste pannunga.",
+                "engine": "offline_tutor", "label_tanglish": "Vision fail — honest fallback."}
