@@ -9,7 +9,9 @@ import os
 def _normalize_db_url(url: str) -> str:
     # Render/Heroku sila time postgres:// nu kudukum; SQLAlchemy ku postgresql:// venum.
     if url.startswith("postgres://"):
-        return "postgresql://" + url[len("postgres://"):]
+        return "postgresql+psycopg2://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg2://" + url[len("postgresql://"):]
     return url
 
 
