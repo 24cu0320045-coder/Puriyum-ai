@@ -12,3 +12,14 @@
 | Sentry (optional) | error monitoring | main.py init | SENTRY_DSN | set DSN, trigger test error | no-op if absent/import missing | IMPLEMENTED (needs Mohamed DSN) |
 | Neon/Supabase Postgres | replace expiring Render DB, pgvector | DATABASE_URL swap | DATABASE_URL | health+login after swap | rollback = old URL | BLOCKED (Mohamed account) |
 | Pyodide, pgvector, Monaco, Docker/Redis, FCM, Razorpay, Capacitor | blueprint R2–R9 | — | — | per release | — | NOT STARTED |
+
+## Free-alternative substitutions (founder rule)
+| Paid blueprint tech | Free alternative used | Status |
+|---|---|---|
+| Docker sandbox + Redis workers | Pyodide in-browser Python + AST interpreter | VERIFIED (R3 UI; browser execution) |
+| Paid OCR (PaddleOCR hosting) | Gemini Vision free tier | IMPLEMENTED, live key present |
+| Paid Postgres | Neon/Supabase free (migration BLOCKED on Mohamed account) | BLOCKED |
+| Paid hosting workers | Render free + in-process async | VERIFIED |
+| Paid auth (Firebase/Auth0) | Self-built PBKDF2+JWT | VERIFIED |
+| Paid monitoring | Sentry free tier (optional DSN) | IMPLEMENTED |
+| Monaco (free, CDN) / Mermaid (free CDN) | jsDelivr CDN | Mermaid VERIFIED in UI; Monaco R4 |
