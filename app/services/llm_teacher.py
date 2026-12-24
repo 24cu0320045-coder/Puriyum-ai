@@ -108,28 +108,61 @@ def _openai_answer(message: str, system: str, history: list[dict]) -> str:
     return data["choices"][0]["message"]["content"]
 
 
+class ProviderError(Exception):
+    """Structured provider failure (timeout/http/shape) — fallback trigger."""
+
+
+class GeminiProvider:
+    name = "gemini"
+    label = "AI Teacher (Gemini) answer."
+    def available(self): return bool(settings.gemini_api_key)
+    def answer(self, message, system, history):
+        try:
+            return _gemini_answer(message, system, history)
+        except Exception as exc:
+            raise ProviderError(f"gemini: {type(exc).__name__}") from exc
+
+
+class OpenAICompatibleProvider:
+    name = "openai_compatible"
+    label = "AI Teacher answer."
+    def available(self): return bool(settings.openai_api_key)
+    def answer(self, message, system, history):
+        try:
+            return _openai_answer(message, system, history)
+        except Exception as exc:
+            raise ProviderError(f"openai_compatible: {type(exc).__name__}") from exc
+
+
+def provider_chain() -> list:
+    """Order: configured preference first, then other key, offline last (caller)."""
+    gemini, openai = GeminiProvider(), OpenAICompatibleProvider()
+    if settings.llm_provider == "offline":
+        return []
+    if settings.llm_provider == "openai":
+        chain = [openai, gemini]
+    else:
+        chain = [gemini, openai]
+    return [p for p in chain if p.available()]
+
+
 def tutor_answer(message: str, interest: str = "shop", language: str = "tanglish",
                  history: list[dict] | None = None, learner_context: str = "") -> dict:
     history = history or []
-    status = provider_status()
     system = SYSTEM_PROMPT.format(
         language_instruction=LANGUAGE_INSTRUCTIONS.get(language, LANGUAGE_INSTRUCTIONS["tanglish"]),
         interest=interest)
     if learner_context:
         system += f" Learner context: {learner_context}"
-    try:
-        if status["active_engine"] == "gemini":
-            return {"answer": _gemini_answer(message, system, history),
-                    "engine": "gemini", "matched_concept": None,
-                    "label_tanglish": "AI Teacher (Gemini) answer."}
-        if status["active_engine"] == "openai_compatible":
-            return {"answer": _openai_answer(message, system, history),
-                    "engine": "openai_compatible", "matched_concept": None,
-                    "label_tanglish": "AI Teacher answer."}
-    except (urllib.error.URLError, KeyError, IndexError, ValueError, TimeoutError):
-        # API fail — honest fallback, poi solla maatom.
-        result = _offline_answer(message, interest)
+    for provider in provider_chain():
+        try:
+            return {"answer": provider.answer(message, system, history),
+                    "engine": provider.name, "matched_concept": None,
+                    "label_tanglish": provider.label}
+        except ProviderError:
+            continue  # adutha provider, illana offline — honest fallback
+    result = _offline_answer(message, interest)
+    if provider_chain():
         result["label_tanglish"] = ("AI Teacher ippo connect aagala, offline tutor answer "
                                     "kuduthirukken. Konjam neram kalichu try pannunga.")
-        return result
-    return _offline_answer(message, interest)
+    return result
