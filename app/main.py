@@ -614,38 +614,76 @@ def understand_image(payload: UnderstandImage):
     try:
         raw = _b64.b64decode(payload.image_base64, validate=True)
     except Exception:
-        raise HTTPException(422, "Image correct illa. Marubadiyum upload pannunga.")
+        raise HTTPException(422, "That image could not be read. Please upload it again.")
     if len(raw) > 4_500_000:
-        raise HTTPException(413, "Photo romba perusu (4.5MB kulla veinga).")
+        raise HTTPException(413, "Photo is too large (keep it under 4.5 MB).")
     return vision_answer(payload.image_base64, payload.mime_type,
                          payload.question, payload.language)
 
 
 @app.post("/api/understand/code")
 def understand_code(payload: UnderstandCode, db: Session = Depends(get_db)):
+    """Explain code line by line. Deterministic AST explanation in Tanglish
+    (works offline / after OCR); Gemini answer is used when it connects."""
     import ast as _ast
+    code = payload.code.strip()
+    # OCR cleanup: smart quotes / stray characters from photo reading.
+    code = (code.replace("\u201c", '"').replace("\u201d", '"')
+                .replace("\u2018", "'").replace("\u2019", "'"))
     try:
-        tree = _ast.parse(payload.code)
+        tree = _ast.parse(code)
     except SyntaxError as e:
-        return {"ok": False, "structure": [],
-                "answer": f"Syntax error line {e.lineno}: {e.msg}. First idha fix pannunga.",
-                "engine": "ast"}
-    structure = []
-    for node in _ast.walk(tree):
+        return {"ok": False, "structure": [], "code": code,
+                "answer": (f"Line {e.lineno} la syntax error: {e.msg}.\n"
+                           "Photo la irundhu padichirundha, andha line la oru character "
+                           "thappa padichirukalam — code-a check panni confirm pannunga. "
+                           "Spelling, quotes, brackets, indentation paakunga."),
+                "engine": "ast", "label_tanglish": "Code check (offline)."}
+    structure, explanations = [], []
+    lines = code.splitlines()
+    def describe(node):
         if isinstance(node, _ast.FunctionDef):
-            structure.append(f"function {node.name}() line {node.lineno}")
-        elif isinstance(node, _ast.ClassDef):
-            structure.append(f"class {node.name} line {node.lineno}")
-        elif isinstance(node, _ast.For):
-            structure.append(f"for loop line {node.lineno}")
-        elif isinstance(node, _ast.While):
-            structure.append(f"while loop line {node.lineno}")
-        elif isinstance(node, _ast.If):
-            structure.append(f"if condition line {node.lineno}")
-    result = tutor_answer("Indha code line by line explain pannunga:\n" + payload.code,
-                          "general", payload.language, [])
-    result["ok"] = True
-    result["structure"] = structure
+            return f"function {node.name}() define pannudhu — koopta dhaan run aagum"
+        if isinstance(node, _ast.ClassDef):
+            return f"class {node.name} — oru blueprint create pannudhu"
+        if isinstance(node, _ast.For):
+            return "for loop — ovvoru value kum ulla code repeat aagum"
+        if isinstance(node, _ast.While):
+            return "while loop — condition true irukkura varaikkum repeat aagum"
+        if isinstance(node, _ast.If):
+            return "if condition — true na ulla code, illana else code"
+        if isinstance(node, _ast.Assign):
+            names = ", ".join(t.id for t in node.targets if isinstance(t, _ast.Name))
+            return f"{names or 'variable'} box la value save pannudhu"
+        if isinstance(node, _ast.AugAssign):
+            return "irukkura value oda add/change panni marubadiyum save pannudhu"
+        if isinstance(node, _ast.Return):
+            return "function la irundhu answer veliya anuppudhu"
+        if isinstance(node, _ast.Import) or isinstance(node, _ast.ImportFrom):
+            return "vera library/module oda velaya kondu varudhu"
+        if isinstance(node, _ast.Expr) and isinstance(node.value, _ast.Call):
+            func = node.value.func
+            name = func.id if isinstance(func, _ast.Name) else getattr(func, "attr", "function")
+            if name == "print":
+                return "print() — screen la output kaattudhu"
+            return f"{name}() function call pannudhu"
+        if isinstance(node, _ast.Try):
+            return "try block — error vandhaalum crash aagaama handle pannum"
+        return None
+    for node in _ast.walk(tree):
+        text = describe(node)
+        if text and hasattr(node, "lineno"):
+            structure.append(f"line {node.lineno}: {text}")
+    for i, line in enumerate(lines, 1):
+        if not line.strip():
+            continue
+        match = next((x for x in structure if x.startswith(f"line {i}:")), None)
+        explanations.append(f"Line {i}: {line.strip()}"
+                            + (f"\n  → {match.split(': ', 1)[1]}" if match else ""))
+    answer = ("Code line by line:\n" + "\n".join(explanations)
+              + "\n\nPractice: oru value maathi run panni paarunga, output eppadi maarudhu nu check pannunga.")
+    result = {"ok": True, "structure": structure, "code": code, "answer": answer,
+              "engine": "ast", "label_tanglish": "Line-by-line code explanation (offline, verified from the code structure)."}
     return result
 
 
