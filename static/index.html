@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>Puriyum AI — Coding, unga style la</title>
+<meta name="description" content="Adaptive coding tutor in Tanglish/Tamil/English. Zero la irundhu developer varaikkum.">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/static/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div>
+    <h1>Puriyum AI</h1>
+    <p id="tagline">Coding, unga style la puriyum</p>
+  </div>
+  <div id="xpBadge" class="xp-badge" hidden></div>
+</header>
+
+<main id="app">
+  <!-- Onboarding -->
+  <section id="view-onboarding" class="view" hidden>
+    <div class="card">
+      <h2>Vanakkam! 👋</h2>
+      <p>Zero la irundhu developer aaga help panren. First konjam details:</p>
+      <label>Unga peru <input id="ob-name" autocomplete="name" placeholder="Peru"></label>
+      <label>Language
+        <select id="ob-language">
+          <option value="tanglish">Tanglish (Tamil English letters la)</option>
+          <option value="tamil">தமிழ்</option>
+          <option value="english">Simple English</option>
+        </select></label>
+      <label>Interest (example idhu vachu varum)
+        <select id="ob-interest">
+          <option value="shop">Shop / Business</option>
+          <option value="bike">Bike</option>
+          <option value="food">Food</option>
+          <option value="cricket">Cricket</option>
+          <option value="general">General</option>
+        </select></label>
+      <label>Goal
+        <select id="ob-goal">
+          <option value="job">Job</option>
+          <option value="college">College project</option>
+          <option value="project">Sondha project</option>
+        </select></label>
+      <label>Daily evlo minutes padikalam?
+        <select id="ob-minutes">
+          <option value="15">15 minutes</option>
+          <option value="30">30 minutes</option>
+          <option value="60" selected>60 minutes</option>
+          <option value="120">2 hours</option>
+        </select></label>
+      <button id="ob-start" class="primary">Start pannunga →</button>
+      <p class="muted">Password/email thevai illa. Unga progress indha phone/browser la save aagum.</p>
+    </div>
+  </section>
+
+  <!-- Diagnostic -->
+  <section id="view-diagnostic" class="view" hidden>
+    <div class="card">
+      <h2>Chinna level check</h2>
+      <p id="diag-note" class="muted"></p>
+      <div id="diag-questions"></div>
+      <button id="diag-submit" class="primary">Mudinjiduchu →</button>
+    </div>
+  </section>
+
+  <!-- Home -->
+  <section id="view-home" class="view" hidden>
+    <div class="card hero">
+      <h2 id="home-greeting">Vanakkam</h2>
+      <p id="home-plan"></p>
+      <div class="stats">
+        <div><strong id="stat-xp">0</strong><span>XP</span></div>
+        <div><strong id="stat-streak">1</strong><span>day streak 🔥</span></div>
+        <div><strong id="stat-level">zero</strong><span>level</span></div>
+      </div>
+      <button id="home-continue" class="primary">Continue learning →</button>
+    </div>
+    <div class="card">
+      <h3>Revision queue (marakkaama irukka)</h3>
+      <div id="revision-list"><p class="muted">Revision due illa. Lesson mudicha inga varum.</p></div>
+    </div>
+    <div class="card">
+      <h3>Mastery (evlo purinjirukku)</h3>
+      <div id="mastery-list"><p class="muted">Diagnostic/lesson mudicha mastery theriyum.</p></div>
+    </div>
+  </section>
+
+  <!-- Learn -->
+  <section id="view-learn" class="view" hidden>
+    <div id="lesson-list"></div>
+    <div id="lesson-detail" hidden></div>
+  </section>
+
+  <!-- Teacher -->
+  <section id="view-teacher" class="view" hidden>
+    <div class="card">
+      <h2>AI Teacher</h2>
+      <p class="muted" id="teacher-label">Kelvi kelunga — Tanglish/Tamil/English edhuvaalum ok.</p>
+      <div id="chat-log" class="chat-log"></div>
+      <div class="chat-row">
+        <input id="chat-input" placeholder="Loop na enna? nu kelunga">
+        <button id="chat-send" class="primary">Send</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- More -->
+  <section id="view-more" class="view" hidden>
+    <div class="card"><h3>Projects ladder</h3><div id="projects-list"></div></div>
+    <div class="card"><h3>Mock interview</h3><div id="interview-list"></div></div>
+    <div class="card"><h3>12 Agents</h3><div id="agents-list"></div></div>
+    <div class="card">
+      <h3>Phone la install pannunga</h3>
+      <p><strong>iPhone:</strong> Safari → Share (⬆) → <em>Add to Home Screen</em></p>
+      <p><strong>Android:</strong> Chrome → ⋮ menu → <em>Install app / Add to Home screen</em></p>
+      <p class="muted" id="status-note"></p>
+    </div>
+  </section>
+</main>
+
+<nav id="tabbar" hidden>
+  <button data-view="home" class="active">🏠<span>Home</span></button>
+  <button data-view="learn">📚<span>Learn</span></button>
+  <button data-view="teacher">🤖<span>Teacher</span></button>
+  <button data-view="more">•••<span>More</span></button>
+</nav>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
