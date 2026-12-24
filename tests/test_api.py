@@ -35,7 +35,7 @@ def test_health_and_honest_status():
     assert client.get("/api/health").json()["status"] == "ok"
     status = client.get("/api/system/status").json()
     assert status["llm"]["active_engine"] == "offline_tutor"  # key illa
-    assert len(status["outline_lessons"]) == 22
+    assert len(status["outline_lessons"]) == 18
     assert status["roadmap_not_yet"]
 
 
@@ -43,19 +43,19 @@ def test_pwa_manifest_and_service_worker_served():
     manifest = client.get("/manifest.json")
     assert manifest.status_code == 200
     data = manifest.json()
-    assert data["short_name"] == "Puriyum AI" and data["display"] == "standalone"
+    assert data["short_name"] == "Friendly Python" and data["display"] == "standalone"
     assert any(i["sizes"] == "512x512" for i in data["icons"])
     sw = client.get("/sw.js")
     assert sw.status_code == 200 and "puriyum-ai" in sw.text
     home = client.get("/")
-    assert home.status_code == 200 and "Puriyum AI" in home.text
+    assert home.status_code == 200 and "Friendly Python" in home.text
     assert client.get("/static/icons/icon-192.png").status_code == 200
 
 
 def test_curriculum_30_lessons_8_playable():
     lessons = client.get("/api/lessons").json()["lessons"]
     assert len(lessons) == 30
-    assert sum(1 for l in lessons if l["status"] == "playable") == 8
+    assert sum(1 for l in lessons if l["status"] == "playable") == 12
     outline = client.get("/api/lessons/web-html").json()
     assert outline["status"] == "outline" and outline["exercise"] is None
     # Expected output leak aaga koodadhu
