@@ -15,6 +15,9 @@ let currentLesson = null;
 let puriyalaAttempt = 0;
 let hintsShown = 0;
 let diagAnswers = {};
+let allLessons = [];
+const doneLessons = () => { try { return new Set(JSON.parse(localStorage.getItem("fp_done_lessons") || "[]")); } catch { return new Set(); } };
+const markDone = (slug) => { const d = doneLessons(); d.add(slug); localStorage.setItem("fp_done_lessons", JSON.stringify([...d])); };
 
 async function api(path, options = {}) {
   const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
@@ -121,11 +124,32 @@ $("home-continue").addEventListener("click", () => { show("learn"); });
 // ---------- Lessons ----------
 async function loadLessons() {
   const data = await api("/api/lessons");
-  $("lesson-list").innerHTML = `<h2>30 Lessons — Zero to Developer</h2>` + data.lessons.map((l, i) => `
+  allLessons = data.lessons;
+  renderLessons("");
+}
+function renderLessons(filter) {
+  const done = doneLessons();
+  const q = (filter || "").toLowerCase();
+  const shown = allLessons.map((l, i) => ({ ...l, n: i + 1 }))
+    .filter((l) => !q || (l.title + " " + l.stage + " " + l.concept).toLowerCase().includes(q));
+  const pct = Math.round((done.size / Math.max(allLessons.length, 1)) * 100);
+  $("lesson-list").innerHTML = `<h2>30 Lessons — Zero to Developer</h2>
+    <div class="card" style="padding:14px">
+      <p style="margin:0 0 8px"><strong>${done.size}/${allLessons.length} lessons done</strong> · ${pct}%</p>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <input id="lesson-search" type="search" placeholder="🔍 Search lessons — loop, SQL, Git..."
+        value="${esc(filter || "")}" aria-label="Search lessons" style="margin-top:12px">
+    </div>` + (shown.length ? shown.map((l) => `
     <button class="lesson-item" onclick="openLesson('${l.slug}')">
-      <span>${i + 1}. ${esc(l.title)}<small>${esc(l.stage)}</small></span>
+      <span>${done.has(l.slug) ? "✅" : "▶️"} ${l.n}. ${esc(l.title)}<small>${esc(l.stage)}</small></span>
       <span class="badge ${l.status}">${l.status === "playable" ? "▶ Playable" : "Outline"}</span>
-    </button>`).join("");
+    </button>`).join("") : `<p class="muted">No lesson found. Try: loop, list, SQL, Git.</p>`);
+  const search = $("lesson-search");
+  search.addEventListener("input", () => {
+    const pos = search.selectionStart;
+    renderLessons(search.value);
+    const again = $("lesson-search"); again.focus(); again.setSelectionRange(pos, pos);
+  });
 }
 
 window.openLesson = async function (slug) {
@@ -162,6 +186,7 @@ window.openLesson = async function (slug) {
           placeholder="Write your code here..."></textarea>
       </div>
       <p class="muted" id="editor-hint">As you type, line colours change: green = good structure, red = mistake.</p>
+      <button class="secondary" id="btn-example">📋 Put example in editor</button>
       <button class="secondary" id="btn-hint">Show hint</button>
       <div id="hint-box"></div>
       <button class="primary" id="btn-check" style="margin-top:12px">Run & Check ▶</button>
@@ -181,6 +206,10 @@ window.openLesson = async function (slug) {
       } else $("hint-box").innerHTML += `<div class="feedback info">No more hints — look at the example again.</div>`;
     });
     $("btn-check").addEventListener("click", checkExercise);
+    $("btn-example").addEventListener("click", () => {
+      $("code-editor").value = currentLesson.code_example || "";
+      editorFeedback(); $("code-editor").focus();
+    });
   }
   window.scrollTo(0, 0); renderMermaid();
 };
@@ -232,7 +261,14 @@ async function checkExercise() {
     box.innerHTML = `<div class="feedback ${r.correct ? "good" : "bad"}">
       ${r.output ? `Output:\n${esc(r.output)}\n\n` : ""}${esc(r.feedback_tanglish)}
       ${r.mastery ? `\nMastery: ${r.mastery.mastery_percent}%` : ""}</div>`;
-    if (r.correct) loadDashboard();
+    if (r.correct) {
+      markDone(currentLesson.slug); loadDashboard();
+      const idx = allLessons.findIndex((l) => l.slug === currentLesson.slug);
+      const next = allLessons[idx + 1];
+      if (next) box.innerHTML += `<button class="primary" style="margin-top:12px"
+        onclick="openLesson('${next.slug}')">Next lesson: ${esc(next.title)} →</button>`;
+      else box.innerHTML += `<p><strong>🎉 All 30 lessons done! You are ready for Build Studio + interview prep.</strong></p>`;
+    }
   } catch (e) { box.innerHTML = `<div class="feedback bad">${esc(e.message)}</div>`; }
 }
 
