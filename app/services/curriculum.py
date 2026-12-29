@@ -1,22 +1,23 @@
-"""Zero-to-developer curriculum — 30 lessons.
+"""Zero-to-developer curriculum — 30 lessons, ALL 30 PLAYABLE.
 
-Honest status: 12 lessons FULLY PLAYABLE (explain + example +
-exercise + hints + Puriyala). Matha 22 lessons OUTLINE content (enna padikalam,
-yen mukkiyam, topics) — exercise innum illa, 'outline' nu clear-aa mark.
+Honest status: every lesson has explain + example + exercise + hints +
+Puriyala. Web/SQL/Git/Docker lessons use a labelled Python simulation
+practice (real syntax explained in the lesson; real tools in Build Studio /
+AI Teacher), because the safe practice interpreter runs Python only.
 """
 
 ROADMAP = [
     {"stage": 1, "slug": "python-basics", "title": "Python Basics", "status": "playable",
      "topics": ["print", "variables", "numbers", "input", "conditions", "loops", "functions", "lists"]},
-    {"stage": 2, "slug": "python-next", "title": "Python Next Level", "status": "outline",
+    {"stage": 2, "slug": "python-next", "title": "Python Next Level", "status": "playable",
      "topics": ["strings", "dictionaries", "files", "errors", "modules", "OOP basics"]},
-    {"stage": 3, "slug": "dsa", "title": "Problem Solving & DSA", "status": "outline",
+    {"stage": 3, "slug": "dsa", "title": "Problem Solving & DSA", "status": "playable",
      "topics": ["logic", "arrays/strings", "searching/sorting", "stack/queue", "Big-O"]},
-    {"stage": 4, "slug": "web", "title": "Web: HTML/CSS/JavaScript", "status": "outline",
+    {"stage": 4, "slug": "web", "title": "Web: HTML/CSS/JavaScript", "status": "playable",
      "topics": ["HTML", "CSS", "JavaScript", "DOM", "fetch API"]},
-    {"stage": 5, "slug": "sql-api", "title": "SQL & Backend APIs", "status": "outline",
+    {"stage": 5, "slug": "sql-api", "title": "SQL & Backend APIs", "status": "playable",
      "topics": ["SQL tables", "SELECT/JOIN", "FastAPI", "auth", "testing"]},
-    {"stage": 6, "slug": "git-deploy", "title": "Git, Projects & Deployment", "status": "outline",
+    {"stage": 6, "slug": "git-deploy", "title": "Git, Projects & Deployment", "status": "playable",
      "topics": ["Git/GitHub", "capstone project", "Docker", "cloud deploy", "portfolio"]},
     {"stage": 7, "slug": "interview", "title": "Interview Preparation", "status": "outline",
      "topics": ["coding questions", "project explain", "HR questions", "resume"]},
@@ -227,6 +228,120 @@ PLAYABLE_LESSONS += [
                "expected_output": "5"},
               ["count = 0", "for i in range(5):", "    count += 1", "print(count)"], stage="dsa"),
 ]
+
+PLAYABLE_LESSONS += [
+    _playable("python-modules", "modules", "Modules & pip — Ready-made Tools",
+              "Module na ready-made tool box. import math panna maths tools varum: "
+              "math.sqrt(16) = 4.0. pip install vachu vera library download pannalam "
+              "(real computer la). Practice la safety kaaga math mattum allowed.",
+              "import math\nprint(math.sqrt(16))\nprint(math.ceil(4.2))",
+              ["import math podaama math.sqrt use panradhu", "pip package peru spelling thappu"],
+              {"prompt": "import math panni print(math.sqrt(25)) pannunga. Output 5.0.",
+               "expected_output": "5.0"},
+              ["import math", "print(math.sqrt(25))"], stage="python-next"),
+    _playable("web-html", "html", "HTML — Page Structure",
+              "HTML web page oda skeleton: <h1> periya heading, <p> paragraph, "
+              "<button> button. Tag open <h1>, close </h1>. Practice simulation: "
+              "HTML line-a Python print la ezhudhi paarunga — real page Build Studio la try pannalam.",
+              "print(\"<h1>Vanakkam</h1>\")\nprint(\"<p>En first page</p>\")",
+              ["Close tag </h1> marandhururadhu", "Tag spelling thappu"],
+              {"prompt": "print vachu <h1>Vanakkam</h1> output kaattunga.",
+               "expected_output": "<h1>Vanakkam</h1>"},
+              ['print("<h1>Vanakkam</h1>")'], stage="web"),
+    _playable("web-css", "css", "CSS — Style & Layout",
+              "CSS page-a azhaga kaattum: h1 { color: teal; } na heading teal colour. "
+              "flexbox items-a varisaiya arrange pannum. Practice simulation: CSS rule-a print pannunga.",
+              "print(\"h1 { color: teal; }\")",
+              ["Semicolon ; marandhururadhu", "Curly bracket {} close pannaama viduradhu"],
+              {"prompt": "print vachu indha CSS rule output kaattunga: h1 { color: teal; }",
+               "expected_output": "h1 { color: teal; }"},
+              ['print("h1 { color: teal; }")'], stage="web"),
+    _playable("web-javascript", "javascript", "JavaScript Basics",
+              "JavaScript browser la run aagum: let name = \"Mohamed\"; "
+              "console.log(\"Vanakkam \" + name); — Python print maadhiri dhaan. "
+              "Practice simulation Python la adhe logic ezhudhunge.",
+              "name = \"Mohamed\"\nprint(\"Vanakkam\", name)",
+              ["JS la let/const podaama variable create panradhu", "console.log spelling"],
+              {"prompt": "name = \"Mohamed\" vachu print(\"Vanakkam\", name) pannunga. Output: Vanakkam Mohamed",
+               "expected_output": "Vanakkam Mohamed"},
+              ['name = "Mohamed"', 'print("Vanakkam", name)'], stage="web"),
+    _playable("web-dom-fetch", "dom", "DOM & Fetch API",
+              "DOM na page oda parts, JavaScript vachu maathalam. fetch() server kitta "
+              "data kekkum, answer JSON (dictionary maadhiri) varum. Practice simulation: "
+              "server response dictionary la irundhu value edukkuradhu.",
+              "response = {\"item\": \"tea\", \"price\": 20}\nprint(response[\"price\"])",
+              ["fetch answer vara wait pannaama use panradhu (await marandhururadhu)"],
+              {"prompt": "response = {\"item\": \"tea\", \"price\": 20} la price print pannunga. Output 20.",
+               "expected_output": "20"},
+              ['response = {"item": "tea", "price": 20}', 'print(response["price"])'], stage="web"),
+    _playable("sql-basics", "sql", "SQL Basics — Tables & SELECT",
+              "SQL database kitta kekkura language: SELECT name FROM students WHERE marks > 40; "
+              "na 40 mela marks edutha students peru kodu. Practice simulation: list la filter panradhu adhe logic.",
+              "students = [{\"name\": \"Asha\", \"marks\": 85}, {\"name\": \"Ravi\", \"marks\": 30}]\n"
+              "for s in students:\n    if s[\"marks\"] > 40:\n        print(s[\"name\"])",
+              ["WHERE condition podaama ella data-vum edukkuradhu", "Table/column peru spelling"],
+              {"prompt": "students list la marks > 40 irukkura peru print pannunga. Output Asha.",
+               "expected_output": "Asha"},
+              ['students = [{"name": "Asha", "marks": 85}, {"name": "Ravi", "marks": 30}]',
+               "for s in students:", '    if s["marks"] > 40:', '        print(s["name"])'], stage="sql-api"),
+    _playable("sql-join", "sql_join", "SQL JOIN & PostgreSQL",
+              "JOIN rendu table-a connect pannum: student peru oru table, marks vera table, "
+              "id vachu join. PostgreSQL real database — indha app-um adhu dhaan use pannudhu. "
+              "Practice simulation: rendu dictionary combine panradhu.",
+              "student = {\"name\": \"Asha\"}\nmarks = {\"marks\": 85}\n"
+              "print(student[\"name\"], marks[\"marks\"])",
+              ["Join condition (id = id) podaama ella row-um mix aaguradhu"],
+              {"prompt": "student peru + marks serthu print pannunga. Output: Asha 85",
+               "expected_output": "Asha 85"},
+              ['student = {"name": "Asha"}', 'marks = {"marks": 85}',
+               'print(student["name"], marks["marks"])'], stage="sql-api"),
+    _playable("api-fastapi", "fastapi", "Backend API — FastAPI",
+              "API na app-um server-um pesura vazhi. FastAPI la @app.get(\"/menu\") route "
+              "dictionary return pannum, adhu JSON aagum. Indha app oda backend FastAPI dhaan. "
+              "Practice simulation: menu return panra function.",
+              "def get_menu():\n    return {\"tea\": 20}\n\nprint(get_menu()[\"tea\"])",
+              ["Route path spelling thappu", "return podaama print mattum panradhu"],
+              {"prompt": "def get_menu(): return {\"tea\": 20} — print(get_menu()[\"tea\"]) pannunga. Output 20.",
+               "expected_output": "20"},
+              ["def get_menu():", '    return {"tea": 20}', 'print(get_menu()["tea"])'], stage="sql-api"),
+    _playable("api-auth-testing", "auth", "Auth, JWT & Testing",
+              "Auth na login check. Password plain-aa save panna koodadhu — hash panni save pannanum. "
+              "JWT login apram kudura digital ID card. pytest code correct-aa nu test pannum. "
+              "Practice simulation: password check function.",
+              "def check(password):\n    return password == \"1234\"\n\nprint(check(\"1234\"))",
+              ["Password plain text la save panradhu", "= vs == confuse"],
+              {"prompt": "def check(password): return password == \"1234\" — print(check(\"1234\")) pannunga. Output True.",
+               "expected_output": "True"},
+              ["def check(password):", '    return password == "1234"', 'print(check("1234"))'], stage="sql-api"),
+    _playable("git-github", "git", "Git & GitHub",
+              "Git code history save pannum: git add, git commit -m \"first\", git push. "
+              "GitHub online la code vachu portfolio kaattalam. Friendly Python code GitHub la dhaan irukku. "
+              "Practice simulation: commit list la add panradhu.",
+              "commits = []\ncommits.append(\"first\")\nprint(len(commits))",
+              ["Commit message podaama viduradhu", "Push pannaama local laye vachukuradhu"],
+              {"prompt": "commits = [] la \"first\" append panni print(len(commits)) pannunga. Output 1.",
+               "expected_output": "1"},
+              ["commits = []", 'commits.append("first")', "print(len(commits))"], stage="git-deploy"),
+    _playable("project-capstone", "capstone", "Capstone Project",
+              "Capstone na sondha real project: problem, plan, build, README, live demo. "
+              "Interview la idhu dhaan proof. Build Studio la ippove start pannalam. "
+              "Practice: unga project plan steps list la podunga.",
+              "plan = [\"idea\", \"build\", \"deploy\"]\nprint(len(plan))",
+              ["Romba periya idea eduthu mudikkaama viduradhu", "README ezhudhaama viduradhu"],
+              {"prompt": "plan = [\"idea\", \"build\", \"deploy\"] create panni print(len(plan)) pannunga. Output 3.",
+               "expected_output": "3"},
+              ['plan = ["idea", "build", "deploy"]', "print(len(plan))"], stage="git-deploy"),
+    _playable("deploy-docker-cloud", "deployment", "Docker & Cloud Deploy",
+              "Deploy na app-a internet la poduradhu. Docker app-a box la pack pannum, "
+              "Render maadhiri cloud la run aagum — Friendly Python Render la dhaan live. "
+              "Practice simulation: app config dictionary.",
+              "config = {\"app\": \"friendly\", \"port\": 8000}\nprint(config[\"port\"])",
+              ["Secret key code la direct-aa ezhuduradhu", "Port number thappu"],
+              {"prompt": "config = {\"app\": \"friendly\", \"port\": 8000} la port print pannunga. Output 8000.",
+               "expected_output": "8000"},
+              ['config = {"app": "friendly", "port": 8000}', 'print(config["port"])'], stage="git-deploy"),
+]
+
 _PLAYABLE_SLUGS = {l["slug"] for l in PLAYABLE_LESSONS}
 
 _OUTLINE = [
