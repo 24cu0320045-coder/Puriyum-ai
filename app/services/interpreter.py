@@ -7,13 +7,19 @@ import / file / network / os — ellaame block. Step limit + output limit irukku
 so infinite loop server-a hang panna mudiyaadhu.
 """
 import ast
+import math
 import operator
 
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
        ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv,
        ast.Mod: operator.mod, ast.USub: operator.neg, ast.Not: operator.not_}
 COMPARE = {ast.Eq: operator.eq, ast.NotEq: operator.ne, ast.Lt: operator.lt,
-           ast.LtE: operator.le, ast.Gt: operator.gt, ast.GtE: operator.ge}
+           ast.LtE: operator.le, ast.Gt: operator.gt, ast.GtE: operator.ge,
+           ast.In: lambda a, b: a in b, ast.NotIn: lambda a, b: a not in b}
+# Safe module: only math, only these functions/constants. No os/sys/file/network.
+MATH_FUNCS = {"sqrt": math.sqrt, "ceil": math.ceil, "floor": math.floor,
+              "pow": math.pow, "fabs": math.fabs}
+MATH_CONSTS = {"pi": math.pi, "e": math.e}
 MAX_STEPS = 5000
 MAX_OUTPUT_LINES = 100
 MAX_CODE_CHARS = 5000
@@ -25,6 +31,14 @@ class LearnerError(Exception):
         self.message_tanglish = message_tanglish
         self.line = line
         super().__init__(message_tanglish)
+
+
+class _Break(Exception):
+    pass
+
+
+class _Continue(Exception):
+    pass
 
 
 class _Return(Exception):
@@ -98,12 +112,24 @@ class _Interpreter:
                     for k, v in zip(node.keys, node.values)}
         if isinstance(node, ast.Attribute):
             obj = self.eval(node.value, env)
+            if isinstance(obj, dict) and obj.get("__module__") == "math":
+                if node.attr in MATH_CONSTS:
+                    return MATH_CONSTS[node.attr]
+                raise LearnerError("attribute_error",
+                                   f"math.{node.attr} ippo support illa. sqrt/ceil/floor/pi use pannunga.", node.lineno)
             if isinstance(obj, dict) and node.attr in obj:
                 return obj[node.attr]
             raise LearnerError("attribute_error",
                                f"'{node.attr}' andha object la illa. Peru check pannunga.", node.lineno)
         if isinstance(node, ast.Subscript):
             seq = self.eval(node.value, env)
+            if isinstance(node.slice, ast.Slice):
+                lo = self.eval(node.slice.lower, env) if node.slice.lower else None
+                hi = self.eval(node.slice.upper, env) if node.slice.upper else None
+                try:
+                    return seq[lo:hi]
+                except TypeError:
+                    raise LearnerError("index_error", "Slice list/text ku dhaan: items[0:2].", node.lineno)
             idx = self.eval(node.slice, env)
             try:
                 return seq[idx]
@@ -140,6 +166,47 @@ class _Interpreter:
                 return obj.pop()
             if isinstance(obj, str) and method in ("upper", "lower", "strip", "title") and not args:
                 return getattr(obj, method)()
+            if isinstance(obj, dict) and obj.get("__module__") == "math":
+                if method in MATH_FUNCS:
+                    try:
+                        return MATH_FUNCS[method](*args)
+                    except (ValueError, TypeError):
+                        raise LearnerError("type_error", f"math.{method}() ku correct number podunga.", node.lineno)
+                raise LearnerError("unsupported", f"math.{method} ippo support illa.", node.lineno)
+            if isinstance(obj, list) and method == "sort" and not args:
+                try:
+                    obj.sort()
+                except TypeError:
+                    raise LearnerError("type_error", "Sort panna ellaame ore type irukkanum.", node.lineno)
+                return None
+            if isinstance(obj, list) and method == "reverse" and not args:
+                obj.reverse(); return None
+            if isinstance(obj, list) and method in ("index", "count") and len(args) == 1:
+                try:
+                    return getattr(obj, method)(args[0])
+                except ValueError:
+                    raise LearnerError("index_error", "Andha item list la illa.", node.lineno)
+            if isinstance(obj, list) and method == "insert" and len(args) == 2:
+                obj.insert(args[0], args[1]); return None
+            if isinstance(obj, list) and method == "remove" and len(args) == 1:
+                try:
+                    obj.remove(args[0])
+                except ValueError:
+                    raise LearnerError("index_error", "Andha item list la illa.", node.lineno)
+                return None
+            if isinstance(obj, str) and method == "split":
+                return obj.split(args[0]) if args else obj.split()
+            if isinstance(obj, str) and method == "join" and len(args) == 1:
+                try:
+                    return obj.join(str(x) for x in args[0])
+                except TypeError:
+                    raise LearnerError("type_error", "join ku list podanum: ', '.join(items).", node.lineno)
+            if isinstance(obj, str) and method == "replace" and len(args) == 2:
+                return obj.replace(str(args[0]), str(args[1]))
+            if isinstance(obj, str) and method in ("find", "startswith", "endswith") and len(args) == 1:
+                return getattr(obj, method)(str(args[0]))
+            if isinstance(obj, dict) and method in ("keys", "values", "items") and not args:
+                return list(getattr(obj, method)())
             if isinstance(obj, dict) and method == "get" and args:
                 return obj.get(args[0], args[1] if len(args) > 1 else None)
             if isinstance(obj, dict) and "__class__" in obj:
@@ -157,6 +224,11 @@ class _Interpreter:
             raise LearnerError("unsupported", "Indha call ippo support illa.", node.lineno)
         name = node.func.id
         args = [self.eval(a, env) for a in node.args]
+        if isinstance(env.get(name), dict) and "__math_func__" in env[name]:
+            try:
+                return MATH_FUNCS[env[name]["__math_func__"]](*args)
+            except (ValueError, TypeError):
+                raise LearnerError("type_error", f"{name}() ku correct number podunga.", node.lineno)
         if name == "print":
             if len(self.out) >= MAX_OUTPUT_LINES:
                 raise LearnerError("output_limit", "Output romba adhigam, loop check pannunga.", node.lineno)
@@ -164,6 +236,14 @@ class _Interpreter:
             return None
         if name == "input":
             return self.inputs.pop(0) if self.inputs else ""
+        if name in ("sorted", "sum", "min", "max", "abs", "round", "bool", "list", "tuple"):
+            try:
+                fn = {"sorted": sorted, "sum": sum, "min": min, "max": max,
+                      "abs": abs, "round": round, "bool": bool, "list": list, "tuple": tuple}[name]
+                return fn(*args)
+            except (ValueError, TypeError):
+                raise LearnerError("type_error",
+                                   f"{name}() ku kudutha value correct illa. Example paarunga.", node.lineno)
         if name in ("int", "float", "str", "len"):
             try:
                 return {"int": int, "float": float, "str": str, "len": len}[name](args[0])
@@ -261,12 +341,22 @@ class _Interpreter:
             for item in self.eval(stmt.iter, env):
                 self.tick(stmt)
                 env[stmt.target.id] = item
-                self.exec_block(stmt.body, env)
+                try:
+                    self.exec_block(stmt.body, env)
+                except _Break:
+                    break
+                except _Continue:
+                    continue
             return
         elif isinstance(stmt, ast.While):
             while self.eval(stmt.test, env):
                 self.tick(stmt)
-                self.exec_block(stmt.body, env)
+                try:
+                    self.exec_block(stmt.body, env)
+                except _Break:
+                    break
+                except _Continue:
+                    continue
             return
         elif isinstance(stmt, ast.Try):
             try:
@@ -284,6 +374,10 @@ class _Interpreter:
                     methods[item.name] = ([a.arg for a in item.args.args], item.body)
             self.functions["__class__:" + stmt.name] = methods
             return
+        elif isinstance(stmt, ast.Break):
+            raise _Break()
+        elif isinstance(stmt, ast.Continue):
+            raise _Continue()
         elif isinstance(stmt, ast.Pass):
             return
         elif isinstance(stmt, ast.FunctionDef):
@@ -291,10 +385,27 @@ class _Interpreter:
             return
         elif isinstance(stmt, ast.Return):
             raise _Return(self.eval(stmt.value, env) if stmt.value else None)
-        elif isinstance(stmt, (ast.Import, ast.ImportFrom)):
+        elif isinstance(stmt, ast.Import):
+            for alias in stmt.names:
+                if alias.name == "math":
+                    env[alias.asname or "math"] = {"__module__": "math"}
+                else:
+                    raise LearnerError("blocked_import",
+                                       f"'{alias.name}' import allowed illa — practice la math mattum safe. "
+                                       "Server safe-aa irukkanum nu dhaan.", stmt.lineno)
+            return
+        elif isinstance(stmt, ast.ImportFrom):
+            if stmt.module == "math":
+                for alias in stmt.names:
+                    if alias.name in MATH_FUNCS:
+                        env[alias.asname or alias.name] = {"__math_func__": alias.name}
+                    elif alias.name in MATH_CONSTS:
+                        env[alias.asname or alias.name] = MATH_CONSTS[alias.name]
+                    else:
+                        raise LearnerError("blocked_import", f"math.{alias.name} ippo support illa.", stmt.lineno)
+                return
             raise LearnerError("blocked_import",
-                               "import ippo allowed illa — practice code mattum run aagum, "
-                               "server safe-aa irukkanum nu dhaan.", stmt.lineno)
+                               "Indha import allowed illa — practice la math mattum safe.", stmt.lineno)
         raise LearnerError("unsupported",
                            "Indha line ippo lessons la varala. print, variable, if, loop, "
                            "function, list — idhu dhaan ippo practice.", stmt.lineno)
@@ -329,6 +440,9 @@ def run_code(code: str, simulated_input: list[str] | None = None) -> dict:
     except LearnerError as e:
         return {"ok": False, "output": "\n".join(interp.out), "error_type": e.error_type,
                 "error_tanglish": e.message_tanglish, "error_line": e.line}
+    except (_Break, _Continue):
+        return {"ok": False, "output": "\n".join(interp.out), "error_type": "break_outside",
+                "error_tanglish": "break/continue loop kulla dhaan use pannanum.", "error_line": None}
     except _Return:
         return {"ok": False, "output": "\n".join(interp.out), "error_type": "return_outside",
                 "error_tanglish": "return function kulla dhaan use pannanum.", "error_line": None}
@@ -367,7 +481,7 @@ def line_feedback(code: str) -> dict:
             defined.update(a.arg for a in node.args.args)
         if isinstance(node, ast.For) and isinstance(node.target, ast.Name):
             defined.add(node.target.id)
-    builtins = {"print", "input", "int", "float", "str", "len", "range", "True", "False", "None"}
+    builtins = {"print", "input", "int", "float", "str", "len", "range", "True", "False", "None", "sorted", "sum", "min", "max", "abs", "round", "bool", "list", "tuple", "math", "sqrt", "ceil", "floor"}
     for node in ast.walk(tree):
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
             if node.id in ("Print", "PRINT"):
@@ -378,10 +492,14 @@ def line_feedback(code: str) -> dict:
                 feedback[node.lineno - 1] = {
                     "line": node.lineno, "status": "warning",
                     "hint_tanglish": f"'{node.id}' create pannala pola — spelling check pannunga."}
-        if isinstance(node, (ast.Import, ast.ImportFrom)):
+        if isinstance(node, ast.Import) and any(a.name != "math" for a in node.names):
             feedback[node.lineno - 1] = {
                 "line": node.lineno, "status": "error",
-                "hint_tanglish": "import ippo allowed illa (practice safety)."}
+                "hint_tanglish": "Practice la import math mattum safe — vera import allowed illa."}
+        if isinstance(node, ast.ImportFrom) and node.module != "math":
+            feedback[node.lineno - 1] = {
+                "line": node.lineno, "status": "error",
+                "hint_tanglish": "Practice la from math import mattum safe."}
     has_error = any(f["status"] == "error" for f in feedback)
     return {"syntax_ok": not has_error, "lines": feedback,
             "summary_tanglish": ("Oru line la thappu irukku, red line paarunga." if has_error
