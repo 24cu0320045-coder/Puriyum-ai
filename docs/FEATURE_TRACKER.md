@@ -16,3 +16,6 @@ DB migration Render→Neon/Supabase (Mohamed must create account + paste DATABAS
 ## NOT STARTED
 18 outline lesson exercises; IRT; pgvector RAG; visual execution trace; 13-agent orchestrator; Docker sandbox; lesson→project evaluation; FCM; PostHog; professional simulator; portfolio; Capacitor/Play Store; Razorpay; password reset/email verify (needs email service decision).
 R5 agent orchestrator (budget/cancel, tester run, reviewer); R6 lesson->project evaluation; R7 simulator 4 tasks; R8 portfolio/resume/skill gaps; 18 playable lessons; visual trace; notes keyword RAG. 
+
+## VERIFIED (next-level round, 2026-12-29)
+**30/30 lessons playable** (remaining 12: modules, HTML, CSS, JavaScript, DOM/fetch, SQL basics, SQL JOIN, FastAPI, auth/testing, Git, capstone, Docker/deploy — web/SQL/Git/Docker exercises are honestly labelled Python simulation practice, real syntax explained, real tools in Build Studio/AI Teacher). Safe interpreter extended: `import math` only (sqrt/ceil/floor/pi; os etc still blocked), sorted/sum/min/max/abs/round/list, slicing, `in`, break/continue, list sort/reverse/index/count/insert/remove, string split/join/replace/find, dict keys/values/items. Question bank +12 (new concepts). UX: lesson search, done checkmarks + progress bar (x/30), "Put example in editor", Next-lesson button after correct answer, SW cache v6. Tests 42/42.
