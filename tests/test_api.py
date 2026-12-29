@@ -35,7 +35,7 @@ def test_health_and_honest_status():
     assert client.get("/api/health").json()["status"] == "ok"
     status = client.get("/api/system/status").json()
     assert status["llm"]["active_engine"] == "offline_tutor"  # key illa
-    assert len(status["outline_lessons"]) == 12
+    assert status["outline_lessons"] == []
     assert status["roadmap_not_yet"]
 
 
@@ -55,9 +55,9 @@ def test_pwa_manifest_and_service_worker_served():
 def test_curriculum_30_lessons_8_playable():
     lessons = client.get("/api/lessons").json()["lessons"]
     assert len(lessons) == 30
-    assert sum(1 for l in lessons if l["status"] == "playable") == 18
-    outline = client.get("/api/lessons/web-html").json()
-    assert outline["status"] == "outline" and outline["exercise"] is None
+    assert sum(1 for l in lessons if l["status"] == "playable") == 30
+    web = client.get("/api/lessons/web-html").json()
+    assert web["status"] == "playable" and web["exercise"]
     # Expected output leak aaga koodadhu
     playable = client.get("/api/lessons/python-numbers").json()
     assert "expected_output" not in playable["exercise"]
@@ -100,9 +100,9 @@ def test_exercise_check_and_error_doctor():
         "lesson_slug": "python-print", "code": "Print(\"Vanakkam\")"}).json()
     assert bad["correct"] is False and bad["error_type"] == "capitalisation"
     assert bad["error_line"] == 1
-    outline = client.post("/api/exercises/check", json={
-        "lesson_slug": "web-html", "code": "print(1)"})
-    assert outline.status_code == 400
+    web = client.post("/api/exercises/check", json={
+        "lesson_slug": "web-html", "code": 'print("<h1>Vanakkam</h1>")'}).json()
+    assert web["correct"] is True
 
 
 def test_interpreter_safety_and_features():
