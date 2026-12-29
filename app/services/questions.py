@@ -26,6 +26,18 @@ _BANK = [
  ("q-err-1","errors",2,"try/except edhukku?",["error handle panna","fast panna","print panna","loop panna"],0,"Crash aagaama handle."),
  ("q-oop-1","oop",2,"Class na enna?",["blueprint/plan","object","function","list"],0,"Class plan, object porul."),
  ("q-oop-2","oop",3,"self enna?",["andha object eh","class peru","error","keyword print"],0,"self = current object."),
+ ("q-mod-1","modules",1,"import math apram sqrt epdi?",["math.sqrt(16)","sqrt.math(16)","import sqrt","math[sqrt]"],0,"Module peru dot function."),
+ ("q-html-1","html",1,"Periya heading tag edhu?",["<h1>","<head>","<big>","<title>"],0,"h1 dhaan periya heading."),
+ ("q-css-1","css",1,"h1 colour maatha CSS?",["h1 { color: teal; }","h1 color teal","<color teal>","h1=teal"],0,"Selector { property: value; }"),
+ ("q-js-1","javascript",1,"JS la screen la kaatta?",["console.log()","print()","echo","show()"],0,"JS console.log, Python print."),
+ ("q-dom-1","dom",2,"fetch() enna seiyum?",["server kitta data kekkum","page delete pannum","colour maathum","file save pannum"],0,"fetch API data vaangum."),
+ ("q-sql-1","sql",1,"students peru edukka SQL?",["SELECT name FROM students","GET name students","print students","name SELECT"],0,"SELECT column FROM table."),
+ ("q-join-1","sql_join",2,"JOIN edhukku?",["rendu table connect panna","table delete panna","sort panna","backup panna"],0,"id vachu table join."),
+ ("q-api-1","fastapi",2,"FastAPI route enna return pannum?",["dictionary -> JSON","photo","print mattum","error"],0,"dict JSON aagum."),
+ ("q-auth-1","auth",2,"Password epdi save pannanum?",["hash panni","plain text","peru la","save panna koodadhu"],0,"Hash dhaan safe."),
+ ("q-git-1","git",1,"Code history save panna command?",["git commit","git save","git print","git run"],0,"add apram commit, apram push."),
+ ("q-cap-1","capstone",1,"Capstone first step?",["chinna problem + plan","periya app direct","deploy first","README last"],0,"Plan first, apram build."),
+ ("q-docker-1","deployment",2,"Docker enna seiyum?",["app-a box la pack pannum","code ezhudhum","database delete","design pannum"],0,"Pack panni enga vena run."),
 ]
 QUESTIONS = [{"id": i, "concept": c, "difficulty": d, "question": q,
               "options": o, "answer": a, "explain_tanglish": e}
