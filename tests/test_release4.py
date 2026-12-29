@@ -147,4 +147,4 @@ def test_notes_search_and_trace_and_18_playable():
     t = client.post("/api/code/trace", json={"code": "x = 1\nx += 2\nprint(x)"}).json()
     assert t["ok"] and t["output"] == "3" and len(t["steps"]) == 3
     lessons = client.get("/api/lessons").json()["lessons"]
-    assert sum(l["status"] == "playable" for l in lessons) == 18
+    assert sum(l["status"] == "playable" for l in lessons) == 30
